@@ -173,16 +173,19 @@ Trong `wazuh/rules/local_rules.xml`, ID từ 100100. Thư mục `wazuh/rules` đ
 ### Giai đoạn 5. Active Response bằng Cloudflare API
 
 - **Cơ chế chặn:** dùng Custom List `kmam_banned` và một WAF custom rule. Rule có biểu thức `http.host eq "monitor-lab.nguyencongthanh.io.vn" and ip.src in $kmam_banned` và hành động Block. Rule được tạo một lần khi cấu hình; Active Response chỉ thay đổi nội dung list. Nhờ đó các subdomain khác của zone không bị ảnh hưởng.
-- **API token:** quyền Account / Account Filter Lists / Edit. Token lưu trên host (đọc từ file trong `/var/ossec/etc/`), không đưa vào repo.
-- **Hạn mức:** cần xác minh hạn mức số list và số phần tử của gói Free trước khi triển khai.
+- **API token:** script chỉ cần quyền Account / Account Filter Lists / Edit. Việc tạo list và WAF rule (một lần) cần thêm quyền Zone / WAF / Edit. Token lưu trên host tại `/var/ossec/etc/cloudflare-ban.json` (`root:wazuh`, 640, cùng account ID và list ID), không đưa vào repo.
+- **Hạn mức (đã xác minh 2026-11-10):** gói Free cho phép 1 custom list và tối đa 10.000 phần tử trên mọi list; list IP được hỗ trợ. Tài khoản chưa có list nào trước khi tạo `kmam_banned`.
 - **`active-response/cloudflare-ban.py`:**
   - đọc JSON từ stdin và thực hiện giao thức `check_keys`;
   - lệnh `add` thêm IP vào `kmam_banned`, ghi rule ID và thời điểm vào trường comment của phần tử;
   - lệnh `delete` tìm và xóa phần tử tương ứng;
+  - thao tác phần tử của list là bất đồng bộ: script chờ bulk operation hoàn tất và ghi thời gian chờ;
+  - kiểm tra `srcip` là địa chỉ IP hợp lệ trước khi gọi API;
   - ghi log vào `active-responses.log`.
 - **Triển khai và cấu hình:**
   - script đặt tại `/var/ossec/active-response/bin/`, chủ sở hữu `root:wazuh`, quyền 750;
-  - manager khai báo `command` và `active-response` cho `rules_id` 100111.
+  - manager khai báo `command` và `active-response` cho `rules_id` 100111 (`location` là `local`, timeout 600 giây) trong `infra/wazuh/config/wazuh_cluster/wazuh_manager.conf`;
+  - mỗi lần sửa file này phải tạo lại container (`docker compose up -d --force-recreate wazuh.manager`); `docker compose restart` không áp dụng thay đổi (xem `docs/notes/05-ar-cloudflare.md`).
 - **Kiểm tra:**
   - `test_cloudflare_ban.py` kiểm tra phần phân tích thông điệp và tạo request khi gọi API giả lập;
   - kiểm tra thủ công bằng `echo '<json>' | cloudflare-ban.py`;

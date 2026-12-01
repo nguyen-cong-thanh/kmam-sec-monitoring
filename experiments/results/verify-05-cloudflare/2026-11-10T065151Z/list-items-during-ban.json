@@ -1,0 +1,14 @@
+{
+  "result": [
+    {
+      "id": "4918f09b885c4fd286a7c1e7e821d4c5",
+      "ip": "HOME_PUBLIC_IP",
+      "comment": "wazuh rule 100111 at 2026-11-10T06:51:58Z",
+      "created_on": "2026-11-10T06:51:59Z",
+      "modified_on": "2026-11-10T06:51:59Z"
+    }
+  ],
+  "success": true,
+  "errors": [],
+  "messages": []
+}
