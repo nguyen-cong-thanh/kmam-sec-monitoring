@@ -109,7 +109,7 @@ Nhóm thực hiện toàn bộ các mục sau:
 | S2 | Brute force qua Cloudflare | Bị chặn tại Cloudflare; iptables không có tác dụng |
 | S3 | Brute force thành công (401 rồi 200) | Có cảnh báo mức cao |
 | S4 | Tấn công tốc độ thấp, tần suất dưới ngưỡng | Xác định giới hạn phát hiện |
-| S5 | Tấn công phân tán từ nhiều IP vào một username (nếu làm E2) | Có cảnh báo theo tài khoản |
+| S5 | Tấn công phân tán từ nhiều IP vào một username (nếu làm E2); IP được giả lập: IP phụ của máy client trên nhánh direct, phát lại log tổng hợp cho nhánh cf | Có cảnh báo theo tài khoản |
 | S6 | Người dùng hợp lệ nhập sai mật khẩu 2–3 lần | Không bị chặn |
 
 ### 6.2. Chỉ số

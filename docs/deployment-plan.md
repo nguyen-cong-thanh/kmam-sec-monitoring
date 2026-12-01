@@ -71,6 +71,7 @@ active-response/
   test_cloudflare_ban.py
 experiments/
   metrics.py                # tính chỉ số từ attack.csv và alerts
+  replay_auth.py            # phát lại sự kiện login_failed nhiều IP vào auth.json (S5, V3)
   results/                  # số liệu thô theo kịch bản và lần chạy
 docs/
   plan.md, deployment-plan.md
@@ -204,7 +205,7 @@ Trong `wazuh/rules/local_rules.xml`, ID từ 100100. Thư mục `wazuh/rules` đ
 ### Giai đoạn 7. Thực nghiệm và thu số liệu
 
 - **Công cụ sinh tải:** thuộc repo tấn công độc lập (mục 2, lựa chọn 5). Công cụ nhận tham số kịch bản, URL, tốc độ request, danh sách mật khẩu, và ghi `attack.csv` từng request gồm thời điểm, mã trạng thái, độ trễ, lỗi kết nối. Hydra dùng song song để minh họa công cụ thực tế; số liệu định lượng lấy từ `attack.csv`.
-- **Nguồn IP:** kịch bản S5 dùng phương án nhiều IP ở V3 (mục 6).
+- **Nguồn IP:** kịch bản S5 dùng IP giả lập theo V3 (mục 6): IP phụ của Kali trên nhánh direct, phát lại log bằng `experiments/replay_auth.py` cho E2. Khi phát lại, không gửi lưu lượng thật cho cùng username trong cửa sổ 300 giây của rule 100121, vì sự kiện thật cũng được đếm.
 - **Luồng dữ liệu:** sau mỗi lần chạy, chép `attack.csv` từ repo tấn công vào `experiments/results/` của repo này để phân tích.
 - **Kịch bản:** S1–S6 theo [plan.md](plan.md) mục 6. Mỗi kịch bản chạy 5 lần. Kịch bản S1 chạy thêm với các ngưỡng 5, 10 và 20 lần trong 60 giây.
 - **Kết quả mỗi lần chạy:** lưu tại `experiments/results/<kich-ban>/<thoi-diem>/`, gồm:
@@ -276,11 +277,12 @@ Viết từng mục theo đề cương, lấy nội dung từ `docs/notes/` và 
 
 - **V1. IP quản trị trùng với IP tấn công.** Quản trị qua Tailscale; tấn công qua LAN (nhánh 1) và Internet (nhánh 2).
 - **V2. Thông tin máy chủ.** Đã ghi ở mục 1.
+- **V3. Nguồn nhiều IP cho kịch bản S5.** Giả lập IP; demo chỉ cần Kali và Dell server (quyết định ngày 2026-12-01):
+  - nhánh direct: gán thêm IP phụ chưa dùng trong `192.168.1.0/24` cho Kali (`ip addr add`), gửi request thật từ các IP đó, nên kiểm tra được cả phát hiện lẫn chặn bằng iptables. Việc gán IP và sinh tải thuộc repo tấn công; repo này ghi danh sách IP vào `config.txt` của lần chạy. Phần này cần Kali ở trong LAN;
+  - nhánh cf và E2: không thể có nhiều IP công khai, nên dùng [experiments/replay_auth.py](../experiments/replay_auth.py) ghi dòng `login_failed` tổng hợp (định dạng của ứng dụng, thêm `"replay": true`, IP thuộc `198.51.100.0/24`) vào `auth.json` trên server. Cách này chỉ đánh giá phần phát hiện (100121), không đánh giá phần chặn;
+  - giả mạo header `X-Forwarded-For` hoặc `CF-Connecting-IP` không phải cách giả lập hợp lệ; Nginx chỉ tin `CF-Connecting-IP` khi kết nối đến từ gateway của mạng Docker, nơi lưu lượng của `cloudflared` đi vào. Có thể dùng việc giả mạo này làm một kịch bản kiểm chứng cấu hình real IP.
 - **V4. Phạm vi chặn trên Cloudflare.** Dùng Custom List kết hợp một WAF custom rule giới hạn theo hostname của lab, vì tên miền còn phục vụ các dịch vụ khác. Không dùng IP Access Rule cấp zone.
 - **V5. Tên miền.** Lab dùng `monitor-lab.nguyencongthanh.io.vn`, không thay đổi các bản ghi khác của zone.
 
-Còn mở:
+Còn mở: không có.
 
-- **V3. Nguồn nhiều IP cho kịch bản S5.** Tạm giả định nhóm có 3 máy với 3 IP công khai khác nhau; phương án cụ thể trao đổi sau. Các hướng đã cân nhắc: điện thoại nhiều nhà mạng, nhiều laptop, IP phụ trên LAN cho nhánh direct, và phát lại log tổng hợp để đánh giá riêng phần phát hiện.
-  - Lưu ý khi chốt: CGNAT và IPv6 của mạng di động làm IP thay đổi giữa các lần chạy, nên mỗi lần chạy phải ghi lại IP thực tế xuất hiện trong `access-cf.log`.
-  - Giả mạo header `X-Forwarded-For` hoặc `CF-Connecting-IP` không phải cách giả lập hợp lệ; Nginx chỉ tin `CF-Connecting-IP` khi kết nối đến từ gateway của mạng Docker, nơi lưu lượng của `cloudflared` đi vào. Có thể dùng việc giả mạo này làm một kịch bản kiểm chứng cấu hình real IP.

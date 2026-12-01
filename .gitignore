@@ -1,3 +1,4 @@
 .env
 infra/wazuh/config/wazuh_indexer_ssl_certs/
 infra/wazuh/config/wazuh_indexer/internal_users.yml
+__pycache__/
