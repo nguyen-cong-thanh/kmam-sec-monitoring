@@ -122,7 +122,7 @@ Mỗi giai đoạn chỉ kết thúc khi phần kiểm tra đạt và file ghi c
 
 - **Manager:** dựng bản Docker single-node chính thức (manager, indexer, dashboard), ghim phiên bản 4.14.10, cấu hình tại `infra/wazuh/`. Khác với bản gốc:
   - port 1514, 1515 chỉ publish trên `127.0.0.1`, vì agent duy nhất chạy trên chính host; không publish 9200, 55000, 514/udp;
-  - dashboard publish trên IP Tailscale của server (`100.109.212.65:443`), tức là chỉ truy cập qua đường quản trị;
+  - dashboard publish trên IP Tailscale của server (`100.109.212.65:8443`; port 443 trên IP này do `tailscale serve` của dịch vụ khác dùng), tức là chỉ truy cập qua đường quản trị;
   - đổi toàn bộ mật khẩu mặc định: `set-passwords.sh` sinh `internal_users.yml` từ template và bỏ các user demo; mật khẩu API truyền qua biến môi trường.
   - Việc mount `wazuh/rules` và `wazuh/decoders` chuyển sang giai đoạn 3, khi có rule đầu tiên.
 - **Agent:** cài gói `wazuh-agent` 4.14.10 trên host (giữ phiên bản bằng `apt-mark hold`), đăng ký với manager qua `127.0.0.1`.

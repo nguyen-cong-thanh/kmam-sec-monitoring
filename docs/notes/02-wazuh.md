@@ -13,7 +13,7 @@ Dựng Wazuh manager (kèm indexer và dashboard) bằng Docker, cài agent trê
 - Bản ổn định mới nhất tại thời điểm triển khai: 4.14.10 (phát hành 2026-11-09). Bản 5.0 còn ở rc2 nên không dùng.
 - Cấu hình: [infra/wazuh/](../../infra/wazuh/). Các điểm khác với bản gốc của `wazuh-docker`:
   - Port 1514, 1515 chỉ publish trên `127.0.0.1`, vì agent duy nhất chạy trên chính host. Không publish 9200 (indexer), 55000 (API), 514/udp (syslog), vì không có client nào ngoài các container cần đến.
-  - Dashboard publish trên `100.109.212.65:443` (IP Tailscale của server), tức là chỉ truy cập được qua đường quản trị.
+  - Dashboard publish trên `100.109.212.65:8443` (IP Tailscale của server; port 443 trên IP này do `tailscale serve` dùng, xem [06-mo-rong.md](06-mo-rong.md)), tức là chỉ truy cập được qua đường quản trị.
   - Mật khẩu của `admin`, `kibanaserver` (indexer) và `wazuh-wui` (API) lấy từ `infra/wazuh/.env`, được sinh ngẫu nhiên trên server. [set-passwords.sh](../../infra/wazuh/set-passwords.sh) sinh `internal_users.yml` từ template, chỉ gồm `admin` và `kibanaserver`; các user demo của bản gốc (`kibanaro`, `logstash`, `readall`, `snapshotrestore`) bị bỏ vì mật khẩu của chúng công khai.
   - Không mount `wazuh.yml` của dashboard; entrypoint của image tự ghi file này từ biến `API_PASSWORD`, nên repo không chứa mật khẩu API.
   - Mount [wazuh/agent.conf](../../wazuh/agent.conf) vào `/var/ossec/etc/shared/default/agent.conf` của manager. Manager đẩy cấu hình `localfile` xuống agent thuộc nhóm `default`, nên không phải sửa `ossec.conf` trên host ngoài địa chỉ manager.
@@ -69,7 +69,7 @@ kmam-app-1                     0.00%     2.984MiB / 14.98GiB   0.02%
 ```
 Bộ nhớ host sau khi khởi động: 5,0 GiB đã dùng trên 14 GiB, 9 GiB khả dụng.
 
-Ảnh dashboard được chụp bằng [tools/dashshot.mjs](tools/dashshot.mjs): Chrome headless điều khiển qua DevTools Protocol từ Kali, đăng nhập bằng API `/auth/login`, sau đó mở trang. Lệnh dùng: `DASH_PW=... node docs/notes/tools/dashshot.mjs https://100.109.212.65 <out.png> "<đường dẫn trang>" 60000`; thời gian chờ 60 giây để dashboard chạy xong health check của phiên mới.
+Ảnh dashboard được chụp bằng [tools/dashshot.mjs](tools/dashshot.mjs): Chrome headless điều khiển qua DevTools Protocol từ Kali, đăng nhập bằng API `/auth/login`, sau đó mở trang. Lệnh dùng: `DASH_PW=... node docs/notes/tools/dashshot.mjs https://100.109.212.65:8443 <out.png> "<đường dẫn trang>" 60000`; thời gian chờ 60 giây để dashboard chạy xong health check của phiên mới.
 
 ## Sự cố và phương án bị loại
 - Hiện tượng: lần chạy đầu `set-passwords.sh` ghi chuỗi cảnh báo `WARNING: nor OPENSEARCH_JAVA_HOME nor JAVA_HOME is set` vào vị trí hash. / Nguyên nhân: khi chạy `hash.sh` với entrypoint `bash`, image không đặt `JAVA_HOME`, nên script không tìm thấy `java`. / Cách xử lý: truyền `-e JAVA_HOME=/usr/share/wazuh-indexer/jdk`, bỏ stderr, và kiểm tra kết quả bắt đầu bằng `$2y$`; nếu không, script dừng với lỗi.

@@ -25,7 +25,7 @@ Tham số: `--user admin --ips 6 --count 12 --interval 1`.
 
 ## Sự cố và phương án bị loại
 - Hiện tượng: lúc chuẩn bị chạy thử (2026-12-01), mọi container trên server đã dừng từ khoảng 01:41 UTC ngày 2026-11-25, gồm cả lab kmam và các dự án khác; exit code 0/137/143, khớp với dừng bằng lệnh `docker stop`. Agent trên host vẫn active. / Cách xử lý: khởi động lại riêng các container của lab (`infra/` và `infra/wazuh/`), theo yêu cầu của người thực hiện.
-- Hiện tượng: dashboard không khởi động được, `failed to bind host port 100.109.212.65:443/tcp: address already in use`. / Nguyên nhân: `tailscaled` đang dùng port 443 trên IP Tailscale cho `tailscale serve` (proxy tới `127.0.0.1:8080` của dịch vụ khác), cấu hình được thêm sau khi lab triển khai. / Cách xử lý: chưa quyết định; không thay đổi cấu hình `tailscale serve`.
+- Hiện tượng: dashboard không khởi động được, `failed to bind host port 100.109.212.65:443/tcp: address already in use`. / Nguyên nhân: `tailscaled` đang dùng port 443 trên IP Tailscale cho `tailscale serve` (proxy tới `127.0.0.1:8080` của dịch vụ khác), cấu hình được thêm sau khi lab triển khai. / Cách xử lý: giữ nguyên `tailscale serve`, đổi port của dashboard sang `100.109.212.65:8443` trong [docker-compose.yml](../../infra/wazuh/docker-compose.yml) (2026-12-01).
 - Phương án bị loại cho S5: dùng 3 máy hoặc điện thoại có IP công khai khác nhau (giả định ban đầu của V3), vì demo chỉ dùng Kali và Dell server; giả mạo header `CF-Connecting-IP`/`X-Forwarded-For`, vì Nginx chỉ tin IP thật.
 
 ## Ghi chú cho báo cáo
