@@ -48,6 +48,9 @@ services:
       - ../../wazuh/agent.conf:/var/ossec/etc/shared/default/agent.conf:ro
       # Lab rules. A directory mount, so `git pull` + `wazuh-control restart` picks up changes.
       - ../../wazuh/rules:/var/ossec/etc/rules:ro
+      # E4: mount the integration and its server-only credentials.
+      - ../../wazuh/integrations/custom-telegram:/var/ossec/integrations/custom-telegram:ro
+      - ./telegram.json:/var/ossec/etc/telegram.json:ro # server-only, root:999 640, not in git
 
   wazuh.indexer:
     image: wazuh/wazuh-indexer:4.14.10

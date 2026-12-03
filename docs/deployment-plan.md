@@ -55,7 +55,9 @@ Các lựa chọn thiết kế:
 ```
 infra/
   docker-compose.yml        # nginx + app
-  nginx/nginx.conf          # log_format, vhost direct và cf, real_ip, limit_req (E3)
+  docker-compose.e3.yml     # E3: mount nginx/e3
+  nginx/nginx.conf          # vhost direct và cf, real_ip, vùng limit_req (E3)
+  nginx/e3/limit-req.conf    # áp dụng limit_req cho /login khi bật E3
   app/                      # ứng dụng đăng nhập Go: main.go, main_test.go, Dockerfile
   wazuh/                    # Wazuh single-node (dựa trên wazuh-docker v4.14.10): docker-compose.yml,
                             # config/wazuh_cluster/wazuh_manager.conf (ossec.conf của manager:
@@ -64,7 +66,7 @@ wazuh/
   rules/local_rules.xml
   decoders/local_decoder.xml   # chỉ tạo khi decoder có sẵn không đáp ứng
   agent.conf                   # localfile cho agent, manager đẩy xuống nhóm default
-  integrations/                # custom-telegram (E4)
+  integrations/                # custom-telegram (E4) và test
   tests/                       # log mẫu và script chạy wazuh-logtest
 active-response/
   cloudflare-ban.py
@@ -196,9 +198,9 @@ Trong `wazuh/rules/local_rules.xml`, ID từ 100100. Thư mục `wazuh/rules` đ
 
 ### Giai đoạn 6. Các phần mở rộng
 
-- **E1, E2:** đã làm ở giai đoạn 3. Giai đoạn này kiểm thử chúng bằng lưu lượng thật.
-- **E3:** bật `limit_req` cho `/login` (trả 429) dưới dạng một cấu hình riêng. Chạy lại S1 để so sánh chặn tại proxy với chặn qua SIEM. Cần ghi nhận rằng 429 làm giảm số dòng 401 mà rule đếm được.
-- **E4:** viết integration `custom-telegram` gửi cảnh báo từ level 10.
+- **E1, E2:** E1 đã được kiểm tra bằng lưu lượng thật ở giai đoạn 3, với rule 100105 trên cả hai nhánh ([ghi chú giai đoạn 3](notes/03-rules.md)). E2 đã được kiểm tra bằng phát lại log ([ghi chú giai đoạn 6](notes/06-mo-rong.md)).
+- **E3:** Nginx luôn khai báo vùng giới hạn theo IP. Trên cả hai nhánh, `location = /login` nạp `/etc/nginx/e3/*.conf`. Tệp Compose bổ sung `infra/docker-compose.e3.yml` gắn thư mục chứa chỉ thị `limit_req` để bật giới hạn. Với `rate=5r/m` và `burst=5 nodelay`, một đợt 12 lần đăng nhập sai liên tiếp từ một IP chưa bị giới hạn dự kiến trả sáu mã 401 và sáu mã 429. Sáu mã 401 thấp hơn ngưỡng 10 trong 60 giây của rule. Kiểm tra chức năng ở giai đoạn 6 và chạy đầy đủ S1 ở giai đoạn 7.
+- **E4:** Manager chạy `wazuh/integrations/custom-telegram` cho cảnh báo có level từ 10, kể cả cảnh báo từ rule có sẵn của Wazuh. Compose gắn script và tệp cấu hình `infra/wazuh/telegram.json` chỉ đọc vào `/var/ossec/integrations/custom-telegram` và `/var/ossec/etc/telegram.json`. Tạo tệp JSON trên máy chủ với chủ sở hữu `root:999` và quyền `640`, rồi chạy `docker compose up -d --force-recreate wazuh.manager` từ `infra/wazuh/` để áp dụng các mount mới. Script được mount dạng một file, nên mỗi lần sửa script cũng phải tạo lại manager. Python của manager không có kho CA mặc định; script dùng bundle hệ thống của image (`/etc/ssl/certs/ca-certificates.crt`).
 - **E5:** thẻ `<mitre>` đã được gắn vào rule ở giai đoạn 3; giai đoạn này kiểm tra trên mô-đun MITRE ATT&CK của dashboard.
 - **Ghi chú:** `docs/notes/06-mo-rong.md`, phục vụ mục 1.4, 2.4.4 và 3.4.
 

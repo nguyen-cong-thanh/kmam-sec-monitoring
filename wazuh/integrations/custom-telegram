@@ -1,0 +1,90 @@
+#!/var/ossec/framework/python/bin/python3
+"""Send Wazuh alerts to Telegram.
+
+Install or mount this executable at /var/ossec/integrations/custom-telegram.
+Config at /var/ossec/etc/telegram.json:
+    {"bot_token": "<bot_token>", "chat_id": "<chat_id>"}
+"""
+import datetime
+import json
+import ssl
+import sys
+import urllib.error
+import urllib.request
+
+CONFIG = "/var/ossec/etc/telegram.json"
+LOG = "/var/ossec/logs/integrations.log"
+# The manager's framework Python has no default CA store; use the image's system bundle.
+CAFILE = "/etc/ssl/certs/ca-certificates.crt"
+
+
+def message(alert):
+    rule = alert["rule"]
+    data = alert.get("data", {})
+    lines = [
+        f"[kmam] Wazuh level {rule['level']}: {rule['description']}",
+        f"rule {rule['id']}",
+    ]
+    if srcip := data.get("srcip"):
+        lines.append(f"srcip {srcip}")
+    if user := data.get("dstuser") or data.get("user"):
+        lines.append(f"user {user}")
+    if mitre := rule.get("mitre", {}).get("id"):
+        lines.append("mitre " + ",".join(mitre))
+    lines.extend([
+        f"agent {alert['agent']['name']}",
+        f"location {alert['location']}",
+        f"time {alert['timestamp']}",
+    ])
+    return "\n".join(lines)[:4096]
+
+
+def run(argv):
+    token = ""
+    stage = "loading configuration"
+    status = 1
+    try:
+        with open(CONFIG, encoding="utf-8") as f:
+            config = json.load(f)
+        token = config["bot_token"]
+        chat_id = config["chat_id"]
+        if not isinstance(token, str) or not token or not chat_id:
+            raise ValueError("Missing Telegram credentials")
+
+        stage = "reading alert"
+        with open(argv[1], encoding="utf-8") as f:
+            alert = json.load(f)
+        body = json.dumps({"chat_id": chat_id, "text": message(alert)}).encode()
+
+        stage = "sending Telegram message"
+        request = urllib.request.Request(
+            f"https://api.telegram.org/bot{token}/sendMessage",
+            data=body,
+            method="POST",
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(
+            request, timeout=10, context=ssl.create_default_context(cafile=CAFILE)) as response:
+            result = json.load(response)
+        if result.get("ok") is True:
+            entry = f"sent rule {alert['rule']['id']}"
+            status = 0
+        else:
+            entry = "Telegram returned a failure"
+    except urllib.error.HTTPError as error:
+        error.close()
+        entry = f"Telegram HTTP error {error.code}"
+    except (OSError, ValueError, TypeError, IndexError, KeyError, AttributeError) as error:
+        # Exception details may contain the request URL or the response body.
+        entry = f"error {stage} ({type(error).__name__})"
+
+    if isinstance(token, str) and token:
+        entry = entry.replace(token, "[redacted]")
+    entry = " ".join(entry.splitlines())
+    with open(LOG, "a", encoding="utf-8") as f:
+        f.write(f"{datetime.datetime.now():%Y/%m/%d %H:%M:%S} custom-telegram: {entry}\n")
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(run(sys.argv))

@@ -1,0 +1,6 @@
+# Enable: docker compose -f docker-compose.yml -f docker-compose.e3.yml up -d nginx
+# Disable: docker compose up -d --force-recreate nginx
+services:
+  nginx:
+    volumes:
+      - ./nginx/e3:/etc/nginx/e3:ro

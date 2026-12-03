@@ -7,10 +7,13 @@ nothing is blocked, since no traffic is sent.
 
 Run on the server as the owner of the log directory (uid 65532, which has no
 passwd entry, hence setpriv rather than sudo -u); the replay schedule
-(UTC time, srcip) is written to stdout as CSV:
+(UTC time, srcip) is written to stdout as CSV. That uid cannot read the home
+directory, so run a copy from /tmp:
+    install -m 644 experiments/replay_auth.py /tmp/replay_auth.py
     sudo setpriv --reuid=65532 --regid=65532 --clear-groups \
-        python3 experiments/replay_auth.py --user admin --ips 6 --count 12 --interval 1 \
+        python3 /tmp/replay_auth.py --user admin --ips 6 --count 12 --interval 1 \
         > experiments/results/<scenario>/<run>/replay.csv
+    rm /tmp/replay_auth.py
 """
 import argparse
 import datetime
