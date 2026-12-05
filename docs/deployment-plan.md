@@ -77,6 +77,7 @@ experiments/
   results/                  # số liệu thô theo kịch bản và lần chạy
 docs/
   plan.md, deployment-plan.md
+  report.md                 # bản nháp báo cáo (giai đoạn 8)
   notes/                    # nhật ký triển khai (mục 5)
 ```
 
@@ -206,22 +207,21 @@ Trong `wazuh/rules/local_rules.xml`, ID từ 100100. Thư mục `wazuh/rules` đ
 
 ### Giai đoạn 7. Thực nghiệm và thu số liệu
 
-- **Công cụ sinh tải:** thuộc repo tấn công độc lập (mục 2, lựa chọn 5). Công cụ nhận tham số kịch bản, URL, tốc độ request, danh sách mật khẩu, và ghi `attack.csv` từng request gồm thời điểm, mã trạng thái, độ trễ, lỗi kết nối. Hydra dùng song song để minh họa công cụ thực tế; số liệu định lượng lấy từ `attack.csv`.
+- **Công cụ sinh tải:** thuộc repo tấn công độc lập (mục 2, lựa chọn 5). Công cụ nhận tham số kịch bản, URL, tốc độ request, danh sách mật khẩu, và phải ghi một dòng cho mỗi request trong `attack.csv` với header `t_utc,status,latency_ms,error`. `t_utc` là thời điểm nhận phản hồi hoặc lỗi, theo ISO 8601 UTC với hậu tố `Z`. `status` là mã HTTP, để trống nếu không có phản hồi. `latency_ms` là số thực tính bằng mili giây hoặc để trống. `error` để trống hoặc ghi `timeout`, `refused`, `reset` hay một chuỗi ngắn mô tả lỗi. Các cột bổ sung được bỏ qua. Hydra dùng song song để minh họa công cụ thực tế; số liệu định lượng lấy từ `attack.csv`.
 - **Nguồn IP:** kịch bản S5 dùng IP giả lập theo V3 (mục 6): IP phụ của Kali trên nhánh direct, phát lại log bằng `experiments/replay_auth.py` cho E2. Khi phát lại, không gửi lưu lượng thật cho cùng username trong cửa sổ 300 giây của rule 100121, vì sự kiện thật cũng được đếm.
 - **Luồng dữ liệu:** sau mỗi lần chạy, chép `attack.csv` từ repo tấn công vào `experiments/results/` của repo này để phân tích.
 - **Kịch bản:** S1–S6 theo [plan.md](plan.md) mục 6. Mỗi kịch bản chạy 5 lần. Kịch bản S1 chạy thêm với các ngưỡng 5, 10 và 20 lần trong 60 giây.
 - **Kết quả mỗi lần chạy:** lưu tại `experiments/results/<kich-ban>/<thoi-diem>/`, gồm:
   - `attack.csv`;
-  - đoạn trích `alerts.json`;
-  - đoạn trích `active-responses.log`;
-  - `config.txt` (commit hash, ngưỡng, timeout);
+  - đoạn trích `alerts.json` và `active-responses.log`, nếu có;
+  - `config.txt` gồm các dòng `key=value`, cho phép chú thích bằng `#`. Khóa `srcip` bắt buộc và ghi IP client theo phía máy chủ. Các khóa khác như `scenario`, `commit`, `threshold`, `timeout` được sao chép vào `metrics.json`;
   - `metrics.json`.
-- **`experiments/metrics.py`:** tính thời gian đến cảnh báo, thời gian đến khi bị chặn và số request lọt qua, chỉ từ các file thô trên. Báo cáo không dùng số liệu nào không có file nguồn.
+- Chạy `python3 experiments/metrics.py <run_dir>` để ghi và in `metrics.json`. Script đếm request theo mã HTTP và lỗi, ghi mốc 200 đầu tiên, tổng hợp cảnh báo theo rule cho `srcip` và lấy mốc cảnh báo đầu tiên có level từ 10. Các mốc Active Response là lần `add` đầu tiên và lần `delete` đầu tiên sau đó. Mốc chặn là 403 hoặc lỗi `timeout`, `refused`, `reset` đầu tiên. Mốc gỡ chặn quan sát được là request đầu tiên sau mốc chặn không thỏa điều kiện chặn. Script đếm request có mã HTTP khác 403 và 429 trước mốc chặn và từ cảnh báo đến mốc chặn, đồng thời tính độ trễ từ cảnh báo và `add` đến mốc chặn. Thời gian tính theo giây từ phản hồi hoặc lỗi đầu tiên, làm tròn đến ba chữ số thập phân. Báo cáo chỉ dùng số liệu có tệp nguồn. [Định nghĩa trong metrics.py](../experiments/metrics.py)
 - **Ghi chú:** `docs/notes/07-thuc-nghiem.md`, phục vụ mục 3.3 và 3.4.
 
 ### Giai đoạn 8. Viết báo cáo
 
-Viết từng mục theo đề cương, lấy nội dung từ `docs/notes/` và số liệu từ `experiments/results/`. Bước này được lập kế hoạch riêng khi bắt đầu.
+Viết từng mục theo đề cương, lấy nội dung từ `docs/notes/` và số liệu từ `experiments/results/`. Bước này được lập kế hoạch riêng khi bắt đầu. Bản nháp đầy đủ: [report.md](report.md) (2026-12-03), viết theo skill `write-academic-report`; các chỗ chờ số liệu được đánh dấu `[CHỜ GĐ4]` hoặc `[CHỜ GĐ7]` và hoàn thiện theo mục 7 "Việc còn lại".
 
 ## 5. Quy ước ghi chú triển khai
 
@@ -288,3 +288,11 @@ Viết từng mục theo đề cương, lấy nội dung từ `docs/notes/` và 
 
 Còn mở: không có.
 
+
+## 7. Việc còn lại
+
+- [ ] Khi Kali ở cùng LAN với server (`192.168.1.0/24`), kiểm tra nhánh direct từ LAN của giai đoạn 1. [Ghi chú giai đoạn 1](notes/01-web-nginx.md#việc-còn-lại)
+- [ ] Trong cùng LAN, kiểm tra Active Response bằng iptables ở giai đoạn 4 với `white_list` chứa IP quản trị. Qua Tailscale, IP client trùng với IP dùng cho SSH quản trị.
+- [ ] Trong cùng LAN, chạy S1 và phần nhánh direct của S5. Phần S5 dùng IP phụ của Kali, do repo tấn công thiết lập.
+- [ ] Chờ công cụ sinh tải được triển khai trong phiên riêng ở repo tấn công, sau đó chạy S2, S3, S4, S6 qua nhánh cf và S1 với các ngưỡng 5, 10, 20.
+- [ ] Sau khi hoàn tất các kiểm tra trên, bổ sung số liệu báo cáo ở mục 2.5.1 và phần iptables của mục 3.2.3, cùng các mục 3.3 và 3.4.
