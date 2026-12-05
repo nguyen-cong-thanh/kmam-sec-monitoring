@@ -58,6 +58,16 @@ Số liệu thô: [experiments/results/s6/](../../experiments/results/s6/), mỗ
 - Trong khoảng 12:20–12:39 UTC: không có cảnh báo level từ 10 nào của hai địa chỉ hoặc của tài khoản `admin`, và `active-responses.log` không có dòng nào. Một cảnh báo 31101 lúc 12:21:11 là request `GET /login` kiểm tra nhánh cf trước khi chạy, không thuộc kịch bản.
 - Tỷ lệ cảnh báo sai với ngưỡng 10: 0/10.
 
+### S1–S4 và S5 nhánh direct bằng công cụ sinh tải (2026-12-05)
+
+Chạy bằng `brute-load.sh` ở kho tấn công riêng `kmam-brute-load` (ngoài repo này). Phương pháp chi tiết, cách giãn cách giữa các lần chạy (đường nhanh bằng restart `wazuh-agent`), che IP và các điểm loại trừ: [experiments/results/ATTACK-RUNS-NOTES.md](../../experiments/results/ATTACK-RUNS-NOTES.md). Ngưỡng của rule 100101 được đổi theo từng commit (`a402188` ngưỡng 5, `d51f70e` ngưỡng 20, `f2701af` khôi phục 10) và khôi phục về 10 khi xong.
+
+- **S1** (direct, iptables), 15 lần = 5 × ba ngưỡng. Chặn 100% cả 15 lần. Thời gian tới cảnh báo trung bình: ngưỡng 5 là 2,88 s, ngưỡng 10 là 5,48 s, ngưỡng 20 là 10,51 s. Số request tới ứng dụng trước khi chặn: 6,0 / 11,0 / 20,4; sau cảnh báo luôn 0. Dirs: `experiments/results/s1/`.
+- **S2** (cf, Cloudflare), 5 lần. Chặn 100% (403). Tới cảnh báo 7,97 s, tới 403 là 10,48 s; trung bình 2,4 request tới ứng dụng sau cảnh báo. Dirs: `experiments/results/s2/`.
+- **S3** (direct, 401 rồi 200), 5 lần. 3/5 lần login đúng kịp hoàn tất → 100105 mức 13; 2/5 lần bị chặn trước khi login đúng. Dirs: `experiments/results/s3/`.
+- **S4** (direct, dưới ngưỡng, 1 request/10 s), 5 lần. Chỉ 100100/100120, không 100101, không chặn — giới hạn phát hiện. Dirs: `experiments/results/s4/`.
+- **S5 nhánh direct** (6 IP phụ `192.168.1.201`–`.206` trên wlan0), 5 lần, mỗi lần một tài khoản `s5dir1`–`s5dir5`. Rule 100121 kích hoạt 5/5, trung bình 6,31 s sau request đầu, mang srcip của IP thứ 6; không có AR. IP phụ đã gỡ sau khi chạy. Dirs: `experiments/results/s5-direct/`.
+
 ## Ghi chú cho báo cáo
 
 - Mục 3.3 trình bày định dạng dữ liệu và quy trình thu số liệu của từng kịch bản.

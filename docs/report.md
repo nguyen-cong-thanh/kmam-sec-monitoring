@@ -798,25 +798,25 @@ Kịch bản S1 được chạy thêm với các ngưỡng 5, 10 và 20 lần tr
 
 Vòng chặn ở mục 3.2.3 là một lần chạy đơn lẻ của kịch bản này với 20 yêu cầu sai và ngưỡng 10.
 
-[CHỜ GĐ7: kết quả 5 lần chạy bằng công cụ sinh tải và kết quả theo ba ngưỡng.]
+Công cụ sinh tải gửi yêu cầu đăng nhập sai với tốc độ khoảng 1,9 yêu cầu mỗi giây, sau đó thăm dò định kỳ bằng `GET /login`. Mỗi ngưỡng được chạy 5 lần, với mã commit của lần đổi ngưỡng ghi trong `config.txt` của các lần chạy tương ứng. Cả 15 lần chạy đều dẫn tới chặn: rule 100101 kích hoạt, `firewall-drop` thêm luật `DROP`, và các yêu cầu sau đó gặp lỗi kết nối cho tới khi hết thời hạn. Trong mọi lần chạy, không có yêu cầu nào tới ứng dụng sau thời điểm cảnh báo. Thời gian từ yêu cầu đầu tới cảnh báo tăng đơn điệu theo ngưỡng, trung bình 2,88 giây ở ngưỡng 5, 5,48 giây ở ngưỡng 10 và 10,51 giây ở ngưỡng 20. Số liệu theo ngưỡng được trình bày ở Bảng 3.15 và phân tích ở mục 3.4.3.
 
 ### 3.3.2. Brute force qua Cloudflare
 
 Kịch bản S2 thực hiện cùng hành vi như S1 nhưng qua tên miền `monitor-lab.nguyencongthanh.io.vn`. Kết quả mong đợi là rule 100111 kích hoạt, địa chỉ công khai của máy khách được thêm vào danh sách `kmam_banned`, và máy khách nhận phản hồi 403 của Cloudflare. Kịch bản cũng kiểm chứng rằng iptables không có tác dụng trên nhánh này: địa chỉ của kẻ tấn công không xuất hiện ở tầng kết nối TCP của máy chủ. Vòng chặn ở mục 3.2.3 là một lần chạy đơn lẻ của kịch bản này với 10 yêu cầu sai.
 
-[CHỜ GĐ7: kết quả 5 lần chạy bằng công cụ sinh tải.]
+Kịch bản được chạy 5 lần qua nhánh cf với tốc độ khoảng 1,1 yêu cầu mỗi giây. Cả 5 lần đều dẫn tới chặn tại Cloudflare: rule 100111 kích hoạt, địa chỉ công khai được thêm vào danh sách `kmam_banned`, và máy khách nhận phản hồi 403. Thời gian từ yêu cầu đầu tới cảnh báo trung bình 7,97 giây, dao động 6,27 đến 9,83 giây; từ yêu cầu đầu tới khi nhận 403 trung bình 10,48 giây. Khác với nhánh direct, trung bình 2,4 yêu cầu vẫn tới ứng dụng sau thời điểm cảnh báo, dao động 1 đến 4 tùy lần chạy, do thay đổi của danh sách Cloudflare có hiệu lực sau một khoảng trễ. Địa chỉ công khai trong mọi tệp kết quả của nhánh cf được thay bằng nhãn `HOME_PUBLIC_IP`.
 
 ### 3.3.3. Brute force thành công
 
 Kịch bản S3 mô phỏng trường hợp kẻ tấn công tìm được mật khẩu: danh sách thử chứa mật khẩu đúng ở vị trí sau ngưỡng phát hiện. Kết quả mong đợi là rule 100105 mức 13 kích hoạt khi phản hồi 200 xuất hiện. Trên nhánh cf, nếu địa chỉ đã bị chặn trước khi tới mật khẩu đúng, yêu cầu thành công không tới được ứng dụng; kịch bản vì vậy đo cả trường hợp mật khẩu đúng nằm trước và sau mốc bị chặn. Lần kiểm tra bằng lưu lượng thật ở Bảng 3.6 cho thấy rule 100105 kích hoạt trên cả hai nhánh.
 
-[CHỜ GĐ7: kết quả 5 lần chạy.]
+Kịch bản được chạy 5 lần trên nhánh direct với tốc độ cao, khoảng 4,45 yêu cầu mỗi giây, nhằm tăng khả năng gửi được yêu cầu đúng trước khi địa chỉ bị chặn. Trong 3 trên 5 lần, yêu cầu với mật khẩu đúng nhận 200 trước mốc bị chặn và rule 100105 mức 13 kích hoạt kèm phản hồi 200, xuất hiện khoảng 2,7 đến 3,9 giây sau yêu cầu đầu. Trong 2 lần còn lại, luật chặn có hiệu lực trước khi yêu cầu đúng được gửi, nên không có phản hồi 200 và rule 100105 không kích hoạt; đây là hệ quả của cạnh tranh thời gian giữa cơ chế chặn và thao tác đăng nhập, không phải lỗi phát hiện. Cả 5 lần đều kích hoạt rule 100101, trung bình 2,72 giây sau yêu cầu đầu, và đều dẫn tới chặn. Kết quả cho thấy khi ngăn chặn đủ nhanh, ngay cả mật khẩu đúng cũng có thể bị chặn trước khi dùng được.
 
 ### 3.3.4. Tấn công tốc độ thấp
 
 Kịch bản S4 mô phỏng kẻ tấn công chủ động giảm tốc độ để không vượt ngưỡng cảnh báo, hành vi được MITRE ghi nhận cho rải mật khẩu [4]. Công cụ gửi yêu cầu với khoảng cách lớn hơn 6 giây, sao cho số lần thất bại trong mọi cửa sổ 60 giây nhỏ hơn 10. Kết quả mong đợi là rule 100101 và 100111 không kích hoạt dù tổng số lần thử lớn, qua đó xác định giới hạn của phát hiện theo tần suất cố định. Kịch bản cũng ghi nhận rule có sẵn 31151 và rule 100121 có kích hoạt hay không.
 
-[CHỜ GĐ7: kết quả 5 lần chạy và tốc độ tối đa không bị phát hiện.]
+Kịch bản được chạy 5 lần trên nhánh direct với một yêu cầu mỗi 10 giây, tức 0,1 yêu cầu mỗi giây, tổng 12 yêu cầu trong khoảng 120 giây cho mỗi lần. Trong mọi cửa sổ 60 giây, số lần thất bại là 6, nhỏ hơn ngưỡng 10. Cả 5 lần cho kết quả giống nhau: mỗi yêu cầu sai sinh cảnh báo mức thấp 100100 và 100120, nhưng rule 100101 không kích hoạt, không có Active Response và không có chặn; cả 12 yêu cầu đều tới ứng dụng. Kết quả xác nhận giới hạn của phát hiện theo tần suất cố định: kẻ tấn công giữ tốc độ dưới ngưỡng không bị cơ chế này phát hiện. Với cấu hình thực nghiệm, tốc độ tối đa không bị phát hiện là mọi tốc độ sao cho số lần thất bại trong một cửa sổ 60 giây nhỏ hơn 10.
 
 ### 3.3.5. Tấn công phân tán
 
@@ -828,7 +828,7 @@ Một lần chạy thử phát lại đã được thực hiện với 12 sự k
 
 Kịch bản S5 theo phương pháp phát lại được chạy 5 lần. Để các lần chạy độc lập và không phải chờ hết cửa sổ 300 giây của rule 100121, mỗi lần dùng một tài khoản riêng, từ `s5run1` tới `s5run5`, với 6 sự kiện thất bại từ 6 địa chỉ, cách nhau 1 giây. Trong cả 5 lần, rule 100121 kích hoạt đúng một lần, tại sự kiện thứ 6; năm sự kiện đầu chỉ khớp rule 100120. Cảnh báo 100121 xuất hiện sau sự kiện thứ 6 từ 0,62 đến 1,53 giây, trung bình 1,10 giây. Khoảng dao động này nằm trong một chu kỳ đọc tệp của logcollector, phù hợp với nhận xét ở mục 3.4.1. Tỷ lệ phát hiện của phương pháp phát lại là 5 trên 5 lần chạy.
 
-[CHỜ GĐ7: kết quả nhánh direct với địa chỉ phụ.]
+Trên nhánh direct, kịch bản được chạy 5 lần với các địa chỉ phụ thật. Máy khách gán sáu địa chỉ phụ trong mạng nội bộ, từ `192.168.1.201` tới `192.168.1.206`, sau khi kiểm tra từng địa chỉ còn trống; ứng dụng ghi đúng địa chỉ kết nối thật của từng địa chỉ phụ. Mỗi lần dùng một tài khoản riêng, từ `s5dir1` tới `s5dir5`, nên các lần chạy độc lập và không phải chờ hết cửa sổ 300 giây của rule 100121. Mỗi lần gửi sáu yêu cầu đăng nhập sai cho cùng một tài khoản, mỗi yêu cầu đi từ một địa chỉ phụ, cách nhau khoảng 1 giây. Trong cả 5 lần, rule 100121 kích hoạt đúng một lần, tại yêu cầu thứ sáu là yêu cầu đạt tần suất, và cảnh báo mang địa chỉ `192.168.1.206` của yêu cầu cuối. Thời gian từ yêu cầu đầu tới cảnh báo trung bình 6,31 giây, dao động 5,23 đến 6,84 giây. Vì không có Active Response gắn với rule 100121, nhật ký Active Response trống trong mọi lần chạy. Tỷ lệ phát hiện tấn công phân tán trên nhánh direct là 5 trên 5 lần chạy. Sau khi chạy, toàn bộ địa chỉ phụ được gỡ khỏi máy khách.
 
 ### 3.3.6. Người dùng hợp lệ nhập sai mật khẩu
 
@@ -842,7 +842,7 @@ Kết quả này phụ thuộc vào khoảng cách giữa các lần thất bạ
 
 ## 3.4. Kết quả và đánh giá
 
-Mục này tổng hợp kết quả theo các chỉ số ở Bảng 3.12. Tại thời điểm viết bản nháp, số liệu có được gồm các lần kiểm tra trong quá trình triển khai ở mục 3.2 và lần phát lại ở mục 3.3.5. Kết quả của 5 lần chạy cho mỗi kịch bản được bổ sung vào các bảng dưới đây sau khi hoàn tất thực nghiệm.
+Mục này tổng hợp kết quả theo các chỉ số ở Bảng 3.12. Số liệu gồm kết quả 5 lần chạy của từng kịch bản ở mục 3.3 và các lần kiểm tra trong quá trình triển khai ở mục 3.2. Các giá trị trong bảng là trung bình của 5 lần chạy, kèm khoảng dao động khi cần.
 
 ### 3.4.1. Thời gian phát hiện và thời gian ngăn chặn
 
@@ -858,9 +858,11 @@ Thời gian từ sự kiện tới cảnh báo có nguồn gốc chủ yếu t�
 
 | Kịch bản | Thời gian tới cảnh báo, giây | Thời gian tới khi bị chặn, giây | Cảnh báo tới khi bị chặn, giây |
 |---|---|---|---|
-| S1, ngưỡng 10 | [CHỜ GĐ7] | [CHỜ GĐ7] | [CHỜ GĐ7] |
-| S2 | [CHỜ GĐ7] | [CHỜ GĐ7] | [CHỜ GĐ7] |
-| S3 | [CHỜ GĐ7] | [CHỜ GĐ7] | [CHỜ GĐ7] |
+| S1, ngưỡng 10 | 5,48 (4,92–6,21) | 10,77 (10,23–11,33) † | 5,29 (5,12–5,39) † |
+| S2 | 7,97 (6,27–9,83) | 10,48 (8,14–12,68) | 2,50 (1,62–4,51) |
+| S3 | 2,72 (1,90–3,89) | 7,86 (7,01–8,99) † | 5,14 (5,08–5,25) † |
+
+Thời gian tính từ yêu cầu sai đầu tiên của mỗi lần chạy. Dấu † đánh dấu hai cột trên nhánh direct, nơi máy khách chỉ quan sát được việc chặn qua lỗi kết nối ở lần thăm dò kế tiếp; hai cột này phụ thuộc chu kỳ thăm dò, khoảng vài giây trong các lần chạy này, nên là cận trên. Độ trễ chặn phía máy chủ nhỏ hơn nhiều, không quá 0,37 giây sau cảnh báo theo lần chạy đơn lẻ ở mục 3.2.3. Trên nhánh cf, việc chặn được quan sát trực tiếp qua phản hồi 403 nên cột tương ứng phản ánh độ trễ thật.
 
 ### 3.4.2. Số yêu cầu lọt qua trước khi bị chặn
 
@@ -874,9 +876,9 @@ Với cấu hình E3, mỗi đợt 12 yêu cầu chỉ có 6 yêu cầu tới �
 
 | Kịch bản | Tốc độ gửi, yêu cầu mỗi giây | Tính từ đầu | Tính từ cảnh báo |
 |---|---|---|---|
-| S1, ngưỡng 10 | [CHỜ GĐ7] | [CHỜ GĐ7] | [CHỜ GĐ7] |
-| S2 | [CHỜ GĐ7] | [CHỜ GĐ7] | [CHỜ GĐ7] |
-| S2 khi bật E3 | [CHỜ GĐ7] | [CHỜ GĐ7] | [CHỜ GĐ7] |
+| S1, ngưỡng 10 | 1,9 | 11,0 (10–12) | 0 |
+| S2 | 1,1 | 11,4 (9–13) | 2,4 (1–4) |
+| S2 khi bật E3 | — | 6 trên 12, kiểm tra chức năng ở mục 3.2.4 | không có cảnh báo brute force |
 
 ### 3.4.3. Cảnh báo sai và ảnh hưởng của ngưỡng phát hiện
 
@@ -884,19 +886,21 @@ Hai hiện tượng liên quan đến độ chính xác đã quan sát được 
 
 Hiện tượng thứ hai thuộc tương tác giữa E3 và rule theo IP. Khi bật giới hạn tốc độ, 6 yêu cầu bị từ chối với mã 429 không được rule 100101 và 100111 đếm, nên rule không đạt ngưỡng và không có cảnh báo brute force. Điều này không phải cảnh báo sai mà là bỏ sót có chủ đích theo thiết kế: proxy đã chặn đợt tấn công, nhưng SIEM không ghi nhận nó như một cuộc tấn công. Nếu muốn SIEM vẫn phát hiện, rule có thể đếm cả mã 429 trên `/login`; thay đổi này chưa được thực hiện.
 
-Ảnh hưởng của ngưỡng tới thời gian phát hiện và tỷ lệ cảnh báo sai được đánh giá bằng S1 với ba ngưỡng và S6. Về lý thuyết, với tốc độ gửi không đổi, thời gian tới cảnh báo tỷ lệ thuận với ngưỡng, còn khả năng cảnh báo sai giảm khi ngưỡng tăng. Với ngưỡng 10, S6 không sinh cảnh báo brute force trong 10 lần chạy, như trình bày ở mục 3.3.6.
+Ảnh hưởng của ngưỡng tới thời gian phát hiện và tỷ lệ cảnh báo sai được đánh giá bằng S1 với ba ngưỡng và S6. Về lý thuyết, với tốc độ gửi không đổi, thời gian tới cảnh báo tỷ lệ thuận với ngưỡng, còn khả năng cảnh báo sai giảm khi ngưỡng tăng. Kết quả S1 ở Bảng 3.15 phù hợp với dự đoán này: khi ngưỡng tăng từ 5 lên 10 rồi 20, thời gian trung bình tới cảnh báo tăng từ 2,88 lên 5,48 rồi 10,51 giây, và số yêu cầu lọt qua ứng dụng trước khi bị chặn tăng từ 6,0 lên 11,0 rồi 20,4. Ngưỡng cao hơn vì vậy đổi độ nhạy phát hiện lấy khả năng chịu được nhiễu lớn hơn. Về cảnh báo sai, S6 được chạy ở ngưỡng 10 và không sinh cảnh báo brute force trong 10 lần chạy, như trình bày ở mục 3.3.6. Vì mỗi lần chạy S6 có tối đa 3 lần thất bại trong một cửa sổ 60 giây, nhỏ hơn cả ba ngưỡng, nên cảnh báo sai không được kỳ vọng ở bất kỳ ngưỡng nào trong ba ngưỡng này.
 
 <div align="center"><em>Bảng 3.15. Ảnh hưởng của ngưỡng phát hiện trong kịch bản S1</em></div>
 
 | Ngưỡng trong 60 giây | Thời gian tới cảnh báo, giây | Số yêu cầu lọt qua | Cảnh báo trong S6 |
 |---|---|---|---|
-| 5 | [CHỜ GĐ7] | [CHỜ GĐ7] | [CHỜ GĐ7] |
-| 10 | [CHỜ GĐ7] | [CHỜ GĐ7] | 0 trên 10 lần chạy |
-| 20 | [CHỜ GĐ7] | [CHỜ GĐ7] | [CHỜ GĐ7] |
+| 5 | 2,88 (1,85–3,88) | 6,0 (4–8) | không chạy |
+| 10 | 5,48 (4,92–6,21) | 11,0 (10–12) | 0 trên 10 lần chạy |
+| 20 | 10,51 (8,85–11,86) | 20,4 (17–23) | không chạy |
+
+Cột cảnh báo trong S6 chỉ có số liệu ở ngưỡng 10, vì S6 được chạy ở ngưỡng này. Cột số yêu cầu lọt qua tính từ yêu cầu đầu của mỗi lần chạy với tốc độ gửi khoảng 1,9 yêu cầu mỗi giây; trong cả ba ngưỡng, không có yêu cầu nào tới ứng dụng sau thời điểm cảnh báo.
 
 ### 3.4.4. So sánh hai cơ chế chặn iptables và Cloudflare
 
-Hai cơ chế chặn khác nhau ở vị trí, phạm vi và cách biểu hiện, được so sánh ở Bảng 3.16. Các đặc điểm định tính dựa trên thiết kế và kết quả triển khai. Các dòng số liệu lấy từ một lần chạy đơn lẻ của mỗi nhánh ở mục 3.2.3 và sẽ được cập nhật bằng kết quả 5 lần chạy.
+Hai cơ chế chặn khác nhau ở vị trí, phạm vi và cách biểu hiện, được so sánh ở Bảng 3.16. Các đặc điểm định tính dựa trên thiết kế và kết quả triển khai. Các dòng số liệu định lượng lấy từ trung bình 5 lần chạy của mỗi nhánh, S1 ngưỡng 10 cho iptables và S2 cho Cloudflare, trừ dòng từ lệnh thêm tới lệnh xóa lấy từ lần chạy có đủ chu kỳ tự gỡ chặn ở mục 3.2.3.
 
 <div align="center"><em>Bảng 3.16. So sánh chặn bằng iptables và Cloudflare</em></div>
 
@@ -909,8 +913,8 @@ Hai cơ chế chặn khác nhau ở vị trí, phạm vi và cách biểu hiện
 | Phụ thuộc bên ngoài | Không | API của Cloudflare, khóa API |
 | Lưu lượng tới máy chủ khi bị chặn | Gói tin vẫn tới máy chủ nhưng bị loại bỏ | Không tới máy chủ |
 | Giới hạn số địa chỉ | Không có giới hạn cố định | 10.000 phần tử trên gói Free |
-| Cảnh báo tới khi bị chặn | Không quá 0,37 giây theo thời điểm gửi; 2,37 giây theo thời điểm máy khách ghi nhận lỗi | 2,15 giây |
-| Yêu cầu tới ứng dụng sau cảnh báo | 0 | 2 |
+| Cảnh báo tới khi bị chặn | Không quá 0,37 giây phía máy chủ (mục 3.2.3); phía máy khách phụ thuộc chu kỳ thăm dò | 2,50 giây, trung bình 5 lần chạy (1,62–4,51) |
+| Yêu cầu tới ứng dụng sau cảnh báo | 0, trung bình 5 lần chạy | 2,4, trung bình 5 lần chạy (1–4) |
 | Từ lệnh thêm tới lệnh xóa | 601 giây | 623 giây |
 
 Trong hai lần chạy này, cơ chế chặn tại máy chủ có độ trễ thấp hơn. Kết quả này phù hợp với việc luật iptables được thêm cục bộ, còn thay đổi danh sách trên Cloudflare đi qua một API bất đồng bộ và cần thời gian để có hiệu lực trên hạ tầng của Cloudflare. Khoảng từ lệnh thêm tới lệnh xóa trên nhánh direct sát với thời hạn 600 giây, trong khi trên nhánh cf dài hơn khoảng 23 giây; nguyên nhân của chênh lệch trên nhánh cf chưa được xác minh.
@@ -937,7 +941,7 @@ Thứ sáu, môi trường thực nghiệm gồm một máy chủ chạy cả �
 
 Chương III đã trình bày việc triển khai hệ thống theo thiết kế và các kết quả kiểm tra. Ứng dụng đăng nhập và Nginx ghi đúng địa chỉ thật của máy khách trên cả hai nhánh, và máy khách không thể thay đổi địa chỉ này bằng trường tiêu đề. Bộ rule đạt 16 trên 16 tình huống kiểm thử và hoạt động đúng với lưu lượng thật, kể cả rule phát hiện đăng nhập thành công sau brute force. Vòng chặn qua Cloudflare hoạt động đầy đủ từ phát hiện tới chặn và tự gỡ chặn, với 2,15 giây từ cảnh báo tới khi bị chặn trong lần chạy đơn lẻ. Vòng chặn bằng iptables trên nhánh direct cũng hoạt động đầy đủ: luật chặn có hiệu lực trong vòng 0,37 giây sau cảnh báo, không có yêu cầu nào tới ứng dụng sau cảnh báo, và luật được gỡ sau thời hạn. Luật do `firewall-drop` thêm vào chặn được lưu lượng tới container mà không cần cấu hình bổ sung, và danh sách trắng ngăn phản ứng tự động với địa chỉ quản trị mà vẫn giữ cảnh báo. Các phần mở rộng giới hạn tốc độ tại proxy, gửi cảnh báo qua Telegram và ánh xạ MITRE ATT&CK đã được triển khai và kiểm tra chức năng.
 
-Kịch bản người dùng hợp lệ S6 không sinh cảnh báo brute force trong 10 lần chạy trên hai nhánh, và phương pháp phát lại của S5 phát hiện tấn công phân tán theo tài khoản trong 5 trên 5 lần chạy. Phần còn chờ là kết quả 5 lần chạy của các kịch bản S1 đến S4 và phần nhánh direct của S5, vốn cần công cụ sinh tải. Các hạn chế chính đã được xác định gồm sự phụ thuộc vào mã trạng thái, ngữ nghĩa của `different_srcip` và khả năng né ngưỡng cố định.
+Sáu kịch bản thực nghiệm đã được chạy, mỗi kịch bản 5 lần, bằng công cụ sinh tải. S1 dẫn tới chặn bằng iptables trong cả 15 lần chạy theo ba ngưỡng, với thời gian phát hiện tăng đơn điệu theo ngưỡng. S2 dẫn tới chặn tại Cloudflare trong cả 5 lần. S3 cho thấy mật khẩu đúng có thể bị chặn trước khi dùng được khi ngăn chặn đủ nhanh. S4 xác nhận giới hạn của phát hiện theo tần suất cố định. S5 phát hiện tấn công phân tán theo tài khoản trong 5 trên 5 lần chạy ở cả nhánh direct với địa chỉ phụ thật và nhánh cf theo phương pháp phát lại. S6 không sinh cảnh báo brute force trong 10 lần chạy trên hai nhánh. Các hạn chế chính đã được xác định gồm sự phụ thuộc vào mã trạng thái, ngữ nghĩa của `different_srcip` và khả năng né ngưỡng cố định.
 
 # KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN
 
@@ -949,13 +953,13 @@ Về thu thập dữ liệu, hệ thống xác định đúng địa chỉ thậ
 
 Về phát hiện, bộ rule kế thừa rule có sẵn của Wazuh và đạt 16 trên 16 tình huống kiểm thử tự động. Ngoài rule bắt buộc, đề tài triển khai rule phát hiện đăng nhập thành công sau brute force và rule phát hiện tấn công phân tán theo tài khoản, cùng ánh xạ sang các kỹ thuật T1110 của MITRE ATT&CK.
 
-Về phản ứng, cả hai vòng chặn hoạt động đầy đủ và tự gỡ chặn sau thời hạn. Trên nhánh direct, luật iptables có hiệu lực trong vòng 0,37 giây sau cảnh báo và không có yêu cầu nào tới ứng dụng sau cảnh báo. Trên nhánh cf, từ cảnh báo tới khi máy khách bị chặn mất 2,15 giây, và việc chặn chỉ áp dụng cho tên miền con của thực nghiệm. Các số liệu này lấy từ một lần chạy đơn lẻ của mỗi nhánh. Các phần mở rộng giới hạn tốc độ tại proxy và gửi cảnh báo qua Telegram đã được triển khai và kiểm tra chức năng.
+Về phản ứng, cả hai vòng chặn hoạt động đầy đủ và tự gỡ chặn sau thời hạn. Trên nhánh direct, luật iptables có hiệu lực trong vòng 0,37 giây sau cảnh báo và, trong cả 5 lần chạy của S1 ngưỡng 10, không có yêu cầu nào tới ứng dụng sau cảnh báo. Trên nhánh cf, từ cảnh báo tới khi máy khách bị chặn mất trung bình 2,50 giây qua 5 lần chạy, và việc chặn chỉ áp dụng cho tên miền con của thực nghiệm. Các phần mở rộng giới hạn tốc độ tại proxy và gửi cảnh báo qua Telegram đã được triển khai và kiểm tra chức năng.
 
 Toàn bộ cấu hình được quản lý trong kho mã, không chứa thông tin bí mật, và có thể dựng lại bằng Docker Compose. Mỗi con số trong báo cáo truy được về một tệp dữ liệu thô.
 
 ## Hạn chế
 
-Hệ thống còn các hạn chế sau. Phương pháp phát hiện phụ thuộc vào việc ứng dụng trả mã 401 khi đăng nhập sai. Rule theo tài khoản không đếm được số địa chỉ phân biệt, nên có thể kích hoạt với chỉ hai địa chỉ. Ngưỡng cố định có thể bị né bằng tấn công tốc độ thấp và có thể gây chặn nhầm khi nhiều người dùng chung một địa chỉ NAT. Giới hạn tốc độ tại proxy làm SIEM không ghi nhận các đợt tấn công ngắn. Đánh giá định lượng qua nhiều lần chạy mới hoàn tất cho các kịch bản S5 theo phương pháp phát lại và S6, chưa hoàn tất cho các kịch bản S1 đến S4 tại thời điểm viết bản nháp này.
+Hệ thống còn các hạn chế sau. Phương pháp phát hiện phụ thuộc vào việc ứng dụng trả mã 401 khi đăng nhập sai. Rule theo tài khoản không đếm được số địa chỉ phân biệt, nên có thể kích hoạt với chỉ hai địa chỉ. Ngưỡng cố định có thể bị né bằng tấn công tốc độ thấp và có thể gây chặn nhầm khi nhiều người dùng chung một địa chỉ NAT. Giới hạn tốc độ tại proxy làm SIEM không ghi nhận các đợt tấn công ngắn. Đánh giá định lượng được thực hiện trong một môi trường thực nghiệm gồm một máy khách và một máy chủ, nên các số liệu về độ trễ phản ánh môi trường này và có thể khác trong hệ thống có nhiều agent hoặc tải cao.
 
 ## Hướng phát triển
 
@@ -1489,6 +1493,42 @@ Khai báo Active Response `firewall-drop` cho rule 100101 và danh sách trắng
 
 ## Phụ lục D. Script tấn công thử nghiệm
 
-Công cụ sinh tải được đặt trong kho mã tấn công riêng của nhóm và chỉ dùng trong môi trường thực nghiệm. Công cụ ghi tệp `attack.csv` theo định dạng mô tả ở mục 3.3.
+Công cụ sinh tải được đặt trong kho mã tấn công riêng của nhóm và chỉ dùng trong môi trường thực nghiệm. Việc tách kho giữ cho phiên xây dựng phòng thủ và phiên sinh tải tấn công không lẫn vào nhau. Luồng dữ liệu một chiều: công cụ chỉ sinh `attack.csv` và `config.txt`, hai tệp được chép sang `experiments/results/` của kho phòng thủ để `metrics.py` phân tích.
 
-[CHỜ GĐ7: mô tả tham số và trích đoạn mã của công cụ sinh tải.]
+Công cụ là một script shell tham số hóa, `brute-load.sh`, gộp từ hai script nháp `probe-direct.sh` và `s6-legit-user.sh`. Một lần gọi thực hiện một lần chạy và ghi `attack.csv` cùng `config.txt` vào thư mục đích. Các tham số chính được liệt kê ở Bảng D.1.
+
+<div align="center"><em>Bảng D.1. Tham số của công cụ sinh tải</em></div>
+
+| Tham số | Ý nghĩa |
+|---|---|
+| `--dir`, `--url`, `--srcip` | Thư mục kết quả, URL `/login` của nhánh, và địa chỉ nguồn theo phía máy chủ; bắt buộc |
+| `--scenario`, `--branch`, `--run`, `--commit`, `--threshold`, `--timeout` | Các giá trị ghi vào `config.txt` |
+| `--username`, `--password` | Tài khoản và mật khẩu sai dùng để dò |
+| `--count`, `--interval` | Số lần đăng nhập sai và khoảng cách giữa các yêu cầu |
+| `--interfaces` | Danh sách địa chỉ nguồn, mỗi địa chỉ gửi một lần đăng nhập sai cho cùng tài khoản; dùng cho kịch bản phân tán S5 |
+| `--success-password`, `--success-username` | Nếu đặt, gửi đăng nhập đúng ba lần nhanh sau khi dò, để đo cạnh tranh với Active Response trong S3; tên tài khoản đúng không ghi vào `config.txt` |
+| `--watch`, `--stop-on-block` | Sau khi dò, gửi `GET /login` định kỳ để quan sát mốc bị chặn và mốc gỡ chặn |
+
+Hàm `req()` gửi một yêu cầu, ghi một dòng vào `attack.csv`, và trả về dấu hiệu bị chặn là lỗi kết nối hoặc mã 403. Trích đoạn dưới đây là hàm này và phần gửi theo nhiều địa chỉ nguồn của kịch bản S5.
+
+```bash
+req() {  # curl options; appends one CSV row; echoes the block signal
+  local res rc code t ms err=""
+  res=$(curl -s -o /dev/null -m 5 -w '%{http_code} %{time_total}' "$@" "$url")
+  rc=$?
+  t=$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)
+  code=${res%% *}; ms=$(awk -v s="${res##* }" 'BEGIN{printf "%.1f", s*1000}')
+  case $rc in 0) ;; 28) err=timeout ;; 7) err=refused ;; 56) err=reset ;; *) err="curl-$rc" ;; esac
+  [ "$code" = "000" ] && { code=""; ms=""; }
+  echo "$t,$code,$ms,$err" >> "$csv"
+  if [ -n "$err" ]; then echo "$err"; elif [ "$code" = "403" ]; then echo "403"; else echo ""; fi
+}
+
+# Multi-IP mode: one failed login sourced from each listed interface IP (rule 100121).
+if [ -n "$interfaces" ]; then
+  for ip in $interfaces; do
+    post "$password" --interface "$ip" > /dev/null
+    sleep "$interval"
+  done
+fi
+```

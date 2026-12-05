@@ -296,7 +296,7 @@ Còn mở: không có.
 - [x] Trong cùng LAN, kiểm tra Active Response bằng iptables ở giai đoạn 4 với `white_list` chứa IP quản trị. Đã làm ngày 2026-12-05. [Ghi chú giai đoạn 4](notes/04-ar-iptables.md)
 - [ ] Trong cùng LAN, chạy S1 và phần nhánh direct của S5. Phần S5 dùng IP phụ của Kali, do repo tấn công thiết lập.
 - [x] S6 trên cả hai nhánh và S5 theo phương pháp phát lại, mỗi kịch bản 5 lần chạy (2026-12-05); không cần công cụ sinh tải. [Ghi chú giai đoạn 7](notes/07-thuc-nghiem.md)
-- [ ] Chờ công cụ sinh tải được triển khai trong phiên riêng ở repo tấn công, sau đó chạy S2, S3, S4 qua nhánh cf và S1 với các ngưỡng 5, 10, 20.
+- [x] Công cụ sinh tải `brute-load.sh` (kho tấn công riêng `kmam-brute-load`, ngoài repo này); chạy S1 với các ngưỡng 5/10/20, S2 nhánh cf, S3, S4, và S5 nhánh direct với 6 IP phụ trên Kali, mỗi kịch bản 5 lần (2026-12-05). Số liệu thô: `experiments/results/{s1,s2,s3,s4,s5-direct}/`, ghi chú `experiments/results/ATTACK-RUNS-NOTES.md`.
 - [x] Bổ sung số liệu giai đoạn 4 vào báo cáo: mục 2.5.1, 2.5.3, 3.1.1 và phần iptables của mục 3.2.3 (2026-12-05).
 - [x] Bổ sung kết quả S5 phát lại và S6 vào mục 3.3.5, 3.3.6, 3.4.3 và 3.5 của báo cáo (2026-12-05).
-- [ ] Sau khi chạy S1–S4 và S5 nhánh direct, bổ sung các chỗ `[CHỜ GĐ7]` còn lại ở mục 3.3, 3.4 và Phụ lục D.
+- [x] Điền các chỗ `[CHỜ GĐ7]` ở mục 3.3.1–3.3.5, Bảng 3.13–3.16 và Phụ lục D bằng kết quả 5 lần chạy của S1–S5 (2026-12-05).
