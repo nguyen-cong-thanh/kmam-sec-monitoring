@@ -1,0 +1,45 @@
+{
+  "config": {
+    "scenario": "s4",
+    "branch": "direct",
+    "run": "4",
+    "srcip": "192.168.1.183",
+    "commit": "f2701af",
+    "threshold": "10/60s",
+    "timeout": "600",
+    "username": "s4low"
+  },
+  "t0": "2026-12-05T14:23:05.710Z",
+  "requests": {
+    "total": 12,
+    "by_status": {
+      "401": 12
+    },
+    "errors": {}
+  },
+  "first_success_s": null,
+  "alerts": {
+    "100100": {
+      "count": 12,
+      "level": 5,
+      "first_s": 1.657
+    },
+    "100120": {
+      "count": 12,
+      "level": 3,
+      "first_s": 1.658
+    }
+  },
+  "alert": {
+    "rule": null,
+    "s": null
+  },
+  "ar_add_s": null,
+  "ar_delete_s": null,
+  "block_s": null,
+  "reached_before_block": 12,
+  "reached_after_alert": 0,
+  "alert_to_block_s": null,
+  "ar_add_to_block_s": null,
+  "unblock_s": null
+}

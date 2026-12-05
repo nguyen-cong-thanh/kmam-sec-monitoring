@@ -1,0 +1,53 @@
+{
+  "config": {
+    "scenario": "s1",
+    "branch": "direct",
+    "run": "1",
+    "srcip": "192.168.1.183",
+    "commit": "5240e86",
+    "threshold": "10/60s",
+    "timeout": "600",
+    "username": "s1b1"
+  },
+  "t0": "2026-12-05T13:29:00.353Z",
+  "requests": {
+    "total": 58,
+    "by_status": {
+      "401": 12,
+      "405": 4
+    },
+    "errors": {
+      "timeout": 42
+    }
+  },
+  "first_success_s": null,
+  "alerts": {
+    "100100": {
+      "count": 11,
+      "level": 5,
+      "first_s": 0.204
+    },
+    "100120": {
+      "count": 12,
+      "level": 3,
+      "first_s": 0.204
+    },
+    "100101": {
+      "count": 1,
+      "level": 10,
+      "first_s": 6.208
+    }
+  },
+  "alert": {
+    "rule": "100101",
+    "s": 6.208
+  },
+  "ar_add_s": 5.647,
+  "ar_delete_s": 606.647,
+  "block_s": 11.333,
+  "reached_before_block": 12,
+  "reached_after_alert": 0,
+  "alert_to_block_s": 5.125,
+  "ar_add_to_block_s": 5.686,
+  "unblock_s": 618.518
+}

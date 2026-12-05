@@ -1,0 +1,2 @@
+2026/12/05 13:41:37 active-response/bin/cloudflare-ban.py: add HOME_PUBLIC_IP (rule 100111): operation completed after 0.34s
+2026/12/05 13:41:53 active-response/bin/cloudflare-ban.py: delete HOME_PUBLIC_IP (rule 100111): operation completed after 0.34s

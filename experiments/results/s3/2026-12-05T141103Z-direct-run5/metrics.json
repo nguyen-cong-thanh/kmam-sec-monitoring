@@ -1,0 +1,52 @@
+{
+  "config": {
+    "scenario": "s3",
+    "branch": "direct",
+    "run": "5",
+    "srcip": "192.168.1.183",
+    "commit": "f2701af",
+    "threshold": "10/60s",
+    "timeout": "600",
+    "username": "s3fail"
+  },
+  "t0": "2026-12-05T14:11:03.231Z",
+  "requests": {
+    "total": 18,
+    "by_status": {
+      "401": 9
+    },
+    "errors": {
+      "timeout": 9
+    }
+  },
+  "first_success_s": null,
+  "alerts": {
+    "100100": {
+      "count": 8,
+      "level": 5,
+      "first_s": 1.898
+    },
+    "100101": {
+      "count": 1,
+      "level": 10,
+      "first_s": 1.898
+    },
+    "100120": {
+      "count": 9,
+      "level": 3,
+      "first_s": 1.899
+    }
+  },
+  "alert": {
+    "rule": "100101",
+    "s": 1.898
+  },
+  "ar_add_s": 1.769,
+  "ar_delete_s": 57.769,
+  "block_s": 7.032,
+  "reached_before_block": 9,
+  "reached_after_alert": 0,
+  "alert_to_block_s": 5.134,
+  "ar_add_to_block_s": 5.263,
+  "unblock_s": null
+}

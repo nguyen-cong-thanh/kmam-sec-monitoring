@@ -1,0 +1,51 @@
+{
+  "config": {
+    "scenario": "s2",
+    "branch": "cf",
+    "run": "4",
+    "srcip": "HOME_PUBLIC_IP",
+    "commit": "5240e86",
+    "threshold": "10/60s",
+    "timeout": "600",
+    "username": "s2fast"
+  },
+  "t0": "2026-12-05T13:41:30.449Z",
+  "requests": {
+    "total": 17,
+    "by_status": {
+      "401": 9,
+      "403": 8
+    },
+    "errors": {}
+  },
+  "first_success_s": null,
+  "alerts": {
+    "100110": {
+      "count": 8,
+      "level": 5,
+      "first_s": 0.305
+    },
+    "100120": {
+      "count": 9,
+      "level": 3,
+      "first_s": 0.305
+    },
+    "100111": {
+      "count": 1,
+      "level": 10,
+      "first_s": 6.271
+    }
+  },
+  "alert": {
+    "rule": "100111",
+    "s": 6.271
+  },
+  "ar_add_s": 6.551,
+  "ar_delete_s": 22.551,
+  "block_s": 8.136,
+  "reached_before_block": 9,
+  "reached_after_alert": 2,
+  "alert_to_block_s": 1.865,
+  "ar_add_to_block_s": 1.585,
+  "unblock_s": null
+}
