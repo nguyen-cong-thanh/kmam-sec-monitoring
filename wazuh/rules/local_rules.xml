@@ -32,7 +32,7 @@
   </rule>
 
   <!-- Brute force: 10 failed logins within 60 s from the same source IP. -->
-  <rule id="100101" level="10" frequency="20" timeframe="60">
+  <rule id="100101" level="10" frequency="10" timeframe="60">
     <if_matched_sid>100100</if_matched_sid>
     <same_srcip />
     <description>kmam direct: brute force on /login, 10 failures in 60 s from $(srcip).</description>
