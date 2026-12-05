@@ -61,12 +61,31 @@ auth.json:         {"time":"2026-11-10T02:04:44.984069337Z","level":"INFO","msg"
 ```
 
 Ảnh chụp (output thật của lệnh trên Kali, hiển thị lại dạng terminal bằng Chrome headless; mật khẩu trong lệnh `curl` được thay bằng `<redacted>`):
-- `images/01-log-direct.png`: 401/200 và dòng log nhánh direct;
+- `images/01-log-direct.png`: 401/200 và dòng log nhánh direct (chụp lại từ LAN ngày 2026-12-05, xem mục dưới);
 - `images/01-log-cf.png`: 401/200 và dòng log nhánh cf;
 - `images/01-cf-proxied.png`: bằng chứng bản ghi đi qua proxy Cloudflare (thay cho ảnh dashboard DNS, vì phiên làm việc không truy cập được dashboard Cloudflare).
 
+### Kiểm tra từ LAN (2026-12-05)
+Kali ở LAN `192.168.1.183`. Tài khoản hợp lệ được đọc từ `.env` trên server vào biến shell, không in ra.
+
+| Kiểm tra | Kết quả |
+|---|---|
+| direct qua `http://192.168.1.142/login`, mật khẩu sai / đúng | 401 / 200 |
+| `access-direct.log` | hai dòng ghi `192.168.1.183` |
+| `auth.json` | `login_failed` và `login_success` với `srcip` là `192.168.1.183` |
+
+Trích log:
+```
+access-direct.log: 192.168.1.183 - - [05/Dec/2026:11:55:55 +0000] "POST /login HTTP/1.1" 401 20 "-" "curl/8.22.0"
+access-direct.log: 192.168.1.183 - - [05/Dec/2026:11:55:55 +0000] "POST /login HTTP/1.1" 200 3 "-" "curl/8.22.0"
+auth.json:         {"time":"2026-12-05T11:55:55.019158531Z","level":"INFO","msg":"login_failed","user":"admin","srcip":"192.168.1.183"}
+auth.json:         {"time":"2026-12-05T11:55:55.030452489Z","level":"INFO","msg":"login_success","user":"admin","srcip":"192.168.1.183"}
+```
+
+Ảnh `images/01-log-direct.png` được thay bằng bản chụp lần kiểm tra này, theo cùng cách dựng như trên.
+
 ## Việc còn lại
-- [ ] Khi Kali ở trong LAN của server: từ `192.168.1.183` gửi request sai/đúng tới `http://192.168.1.142/login`, xác nhận 401/200 và `access-direct.log`, `auth.json` ghi `192.168.1.183`. Chụp lại `images/01-log-direct.png` từ LAN.
+- [x] Khi Kali ở trong LAN của server: từ `192.168.1.183` gửi request sai/đúng tới `http://192.168.1.142/login`, xác nhận 401/200 và `access-direct.log`, `auth.json` ghi `192.168.1.183`. Chụp lại `images/01-log-direct.png` từ LAN. Đã làm ngày 2026-12-05, xem mục Kiểm tra từ LAN.
 
 ## Sự cố và phương án bị loại
 - Hiện tượng: sau khi tạo thư mục log, `ls /var/log/kmam/*` báo lỗi quyền. / Nguyên nhân: lệnh chạy với `umask 077` (đặt để tạo `.env`), nên `install -d` tạo thư mục cha `/var/log/kmam` với quyền 700. / Cách xử lý: `chmod 755 /var/log/kmam`.

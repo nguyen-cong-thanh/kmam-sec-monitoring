@@ -161,7 +161,7 @@ Trong `wazuh/rules/local_rules.xml`, ID từ 100100. Thư mục `wazuh/rules` đ
 
 - **Cấu hình manager:**
   - `active-response` dùng lệnh `firewall-drop`, `location` là `local`, `rules_id` là 100101, timeout 600 giây;
-  - `white_list` chứa IP quản trị.
+  - `white_list` chứa IP Tailscale của Kali (`100.86.126.91`, đường SSH quản trị) và hai địa chỉ của máy chủ (`100.109.212.65`, `192.168.1.142`); IP LAN của Kali không nằm trong danh sách trắng.
 - **Kiểm tra:**
   - client gửi một loạt request sai và sau đó bị chặn kết nối;
   - `iptables -S` trên host có luật DROP cho IP client;
@@ -171,7 +171,8 @@ Trong `wazuh/rules/local_rules.xml`, ID từ 100100. Thư mục `wazuh/rules` đ
   - Lưu lượng tới port do Docker publish đi qua chuỗi FORWARD/DOCKER thay vì INPUT, và không chịu tác động của ufw. Cần kiểm tra luật của `firewall-drop` có chặn được lưu lượng này không.
   - Ubuntu 26.04 dùng iptables với backend nft. Cần kiểm tra luật do `firewall-drop` thêm vào có hiển thị và có hiệu lực cùng các luật của Docker không.
   - Kết quả của cả hai điểm, kể cả khi không chặn được, đều được ghi lại kèm cách xử lý.
-- **Ảnh hưởng tới dịch vụ khác:** trong thời gian bị chặn, IP LAN của client cũng không truy cập được các dịch vụ khác trên máy chủ. Đây là hành vi mong đợi. Timeout được đặt ngắn trong lúc thử nghiệm.
+- **Ảnh hưởng tới dịch vụ khác:** trong thời gian bị chặn, IP LAN của client cũng không truy cập được các dịch vụ khác trên máy chủ. Đây là hành vi mong đợi. Timeout giữ 600 giây, bằng nhánh cf, để hai nhánh so sánh được.
+- **Kết quả (2026-12-05):** luật `DROP` được chèn lên đầu `INPUT` và `FORWARD`, trước bước nhảy vào `DOCKER-USER`, và chặn được lưu lượng tới container Nginx; không cần cấu hình bổ sung. Địa chỉ trong `white_list` không bị chặn.
 - **Ghi chú:** `docs/notes/04-ar-iptables.md`, phục vụ mục 2.5.1, 2.5.3 và 3.2.3.
 
 ### Giai đoạn 5. Active Response bằng Cloudflare API
@@ -221,7 +222,7 @@ Trong `wazuh/rules/local_rules.xml`, ID từ 100100. Thư mục `wazuh/rules` đ
 
 ### Giai đoạn 8. Viết báo cáo
 
-Viết từng mục theo đề cương, lấy nội dung từ `docs/notes/` và số liệu từ `experiments/results/`. Bước này được lập kế hoạch riêng khi bắt đầu. Bản nháp đầy đủ: [report.md](report.md) (2026-12-03), viết theo skill `write-academic-report`; các chỗ chờ số liệu được đánh dấu `[CHỜ GĐ4]` hoặc `[CHỜ GĐ7]` và hoàn thiện theo mục 7 "Việc còn lại".
+Viết từng mục theo đề cương, lấy nội dung từ `docs/notes/` và số liệu từ `experiments/results/`. Bước này được lập kế hoạch riêng khi bắt đầu. Bản nháp đầy đủ: [report.md](report.md) (2026-12-03), viết theo skill `write-academic-report`; các chỗ chờ số liệu được đánh dấu `[CHỜ GĐ7]` và hoàn thiện theo mục 7 "Việc còn lại". Các chỗ `[CHỜ GĐ4]` đã được điền ngày 2026-12-05.
 
 ## 5. Quy ước ghi chú triển khai
 
@@ -268,7 +269,7 @@ Viết từng mục theo đề cương, lấy nội dung từ `docs/notes/` và 
 | 1 | Dòng log 401/200 của hai nhánh; bản ghi DNS proxied trên Cloudflare |
 | 2 | Agent active; sự kiện web trên dashboard |
 | 3 | Output của `wazuh-logtest` cho rule 100101 và 100105 |
-| 4 | Cảnh báo kích hoạt AR; `iptables -S` trước, trong và sau khi chặn; client bị từ chối kết nối |
+| 4 | Cảnh báo kích hoạt AR; `iptables -S` trước, trong và sau khi chặn; client bị hết thời gian chờ |
 | 5 | Custom List và sự kiện của WAF custom rule trên Cloudflare dashboard; trang chặn của Cloudflare phía client |
 | 6 | Tin nhắn Telegram; mô-đun MITRE ATT&CK trên dashboard |
 | 7 | Dashboard trong lúc chạy kịch bản; biểu đồ tổng hợp được dựng từ số liệu |
@@ -291,8 +292,9 @@ Còn mở: không có.
 
 ## 7. Việc còn lại
 
-- [ ] Khi Kali ở cùng LAN với server (`192.168.1.0/24`), kiểm tra nhánh direct từ LAN của giai đoạn 1. [Ghi chú giai đoạn 1](notes/01-web-nginx.md#việc-còn-lại)
-- [ ] Trong cùng LAN, kiểm tra Active Response bằng iptables ở giai đoạn 4 với `white_list` chứa IP quản trị. Qua Tailscale, IP client trùng với IP dùng cho SSH quản trị.
+- [x] Khi Kali ở cùng LAN với server (`192.168.1.0/24`), kiểm tra nhánh direct từ LAN của giai đoạn 1. Đã làm ngày 2026-12-05. [Ghi chú giai đoạn 1](notes/01-web-nginx.md#kiểm-tra-từ-lan-2026-12-05)
+- [x] Trong cùng LAN, kiểm tra Active Response bằng iptables ở giai đoạn 4 với `white_list` chứa IP quản trị. Đã làm ngày 2026-12-05. [Ghi chú giai đoạn 4](notes/04-ar-iptables.md)
 - [ ] Trong cùng LAN, chạy S1 và phần nhánh direct của S5. Phần S5 dùng IP phụ của Kali, do repo tấn công thiết lập.
 - [ ] Chờ công cụ sinh tải được triển khai trong phiên riêng ở repo tấn công, sau đó chạy S2, S3, S4, S6 qua nhánh cf và S1 với các ngưỡng 5, 10, 20.
-- [ ] Sau khi hoàn tất các kiểm tra trên, bổ sung số liệu báo cáo ở mục 2.5.1 và phần iptables của mục 3.2.3, cùng các mục 3.3 và 3.4.
+- [x] Bổ sung số liệu giai đoạn 4 vào báo cáo: mục 2.5.1, 2.5.3, 3.1.1 và phần iptables của mục 3.2.3 (2026-12-05).
+- [ ] Sau khi chạy các kịch bản, bổ sung số liệu báo cáo ở các mục 3.3 và 3.4.

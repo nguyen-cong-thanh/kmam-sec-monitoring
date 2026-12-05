@@ -1,0 +1,9 @@
+# Phase 4 verification: iptables Active Response (firewall-drop) on the direct branch.
+# Client Kali on LAN; 20 failed POST /login 0.5 s apart, then GET /login every 10 s until unblocked.
+# Clock offsets vs NTP at start: Kali -3.4 ms (timesyncd), server -1.5 ms (chrony).
+srcip=192.168.1.183
+scenario=verify-04-iptables
+branch=direct
+commit=92ca0ee
+threshold=10/60s
+timeout=600

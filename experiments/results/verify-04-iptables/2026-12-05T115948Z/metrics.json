@@ -1,0 +1,56 @@
+{
+  "config": {
+    "srcip": "192.168.1.183",
+    "scenario": "verify-04-iptables",
+    "branch": "direct",
+    "commit": "92ca0ee",
+    "threshold": "10/60s",
+    "timeout": "600"
+  },
+  "t0": "2026-12-05T11:59:48.877Z",
+  "requests": {
+    "total": 72,
+    "by_status": {
+      "401": 10,
+      "405": 4
+    },
+    "errors": {
+      "timeout": 58
+    }
+  },
+  "first_success_s": null,
+  "alerts": {
+    "100100": {
+      "count": 9,
+      "level": 5,
+      "first_s": 0.827
+    },
+    "100120": {
+      "count": 10,
+      "level": 3,
+      "first_s": 0.832
+    },
+    "100101": {
+      "count": 1,
+      "level": 10,
+      "first_s": 4.835
+    },
+    "31101": {
+      "count": 4,
+      "level": 5,
+      "first_s": 608.961
+    }
+  },
+  "alert": {
+    "rule": "100101",
+    "s": 4.835
+  },
+  "ar_add_s": 4.123,
+  "ar_delete_s": 605.123,
+  "block_s": 7.206,
+  "reached_before_block": 10,
+  "reached_after_alert": 0,
+  "alert_to_block_s": 2.371,
+  "ar_add_to_block_s": 3.083,
+  "unblock_s": 607.181
+}

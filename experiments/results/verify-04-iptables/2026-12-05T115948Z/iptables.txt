@@ -1,0 +1,39 @@
+# before (captured 2026-12-05 ~11:58Z, after git pull of 92ca0ee)
+iptables v1.8.11 (nf_tables)
+-P INPUT ACCEPT
+-A INPUT -j ts-input
+-P FORWARD DROP
+-A FORWARD -j DOCKER-USER
+-A FORWARD -j DOCKER-FORWARD
+-A FORWARD -j ts-forward
+-N DOCKER-USER
+table ip filter
+table ip nat
+table ip6 filter
+table ip6 nat
+table ip mangle
+table ip6 mangle
+table ip raw
+
+# during ban (iptables -S INPUT; iptables -S FORWARD)
+2026-12-05T12:00:30.133Z
+-P INPUT ACCEPT
+-A INPUT -s 192.168.1.183/32 -j DROP
+-A INPUT -j ts-input
+-P FORWARD DROP
+-A FORWARD -s 192.168.1.183/32 -j DROP
+-A FORWARD -j DOCKER-USER
+-A FORWARD -j DOCKER-FORWARD
+-A FORWARD -j ts-forward
+# ip6tables -S INPUT (no IPv6 rule added)
+-P INPUT ACCEPT
+-A INPUT -j ts-input
+
+# after unblock (iptables -S INPUT; iptables -S FORWARD)
+2026-12-05T12:10:38.115Z
+-P INPUT ACCEPT
+-A INPUT -j ts-input
+-P FORWARD DROP
+-A FORWARD -j DOCKER-USER
+-A FORWARD -j DOCKER-FORWARD
+-A FORWARD -j ts-forward

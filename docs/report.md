@@ -4,7 +4,7 @@ Chức năng đăng nhập là điểm tiếp xúc trực tiếp giữa ứng d�
 
 Đề tài xây dựng một hệ thống thực nghiệm gồm ứng dụng đăng nhập viết bằng Go, reverse proxy Nginx, Wazuh SIEM và Cloudflare. Ứng dụng được truy cập qua hai đường: trực tiếp tới máy chủ và qua Cloudflare Tunnel. Nhật ký truy cập của từng đường và nhật ký sự kiện đăng nhập của ứng dụng được thu thập về Wazuh. Bộ rule của đề tài đếm phản hồi 401 theo địa chỉ nguồn, phát hiện đăng nhập thành công sau chuỗi thất bại và phát hiện một tài khoản bị thử từ nhiều địa chỉ. Khi phát hiện brute force, Wazuh Active Response chặn địa chỉ tấn công bằng iptables với truy cập trực tiếp, hoặc bằng danh sách IP và WAF custom rule của Cloudflare với truy cập qua CDN. Đề tài còn triển khai giới hạn tốc độ tại Nginx để so sánh, gửi cảnh báo qua Telegram và ánh xạ cảnh báo sang các kỹ thuật T1110 của MITRE ATT&CK.
 
-Kết quả chính gồm: địa chỉ thật của máy khách được xác định đúng trên cả hai đường và không giả mạo được bằng trường tiêu đề; bộ rule đạt 16 trên 16 tình huống kiểm thử tự động và hoạt động đúng với lưu lượng thật; vòng chặn qua Cloudflare hoạt động đầy đủ, với 2,15 giây từ cảnh báo tới khi máy khách bị chặn trong lần chạy đơn lẻ, và tự gỡ chặn sau thời hạn. Đề tài cũng xác định các giới hạn của phương pháp, trong đó có sự phụ thuộc vào mã trạng thái 401 và ngữ nghĩa của phép so sánh địa chỉ khác nhau trong rule tương quan của Wazuh.
+Kết quả chính gồm: địa chỉ thật của máy khách được xác định đúng trên cả hai đường và không giả mạo được bằng trường tiêu đề; bộ rule đạt 16 trên 16 tình huống kiểm thử tự động và hoạt động đúng với lưu lượng thật; vòng chặn bằng iptables có hiệu lực trong vòng 0,37 giây sau cảnh báo, vòng chặn qua Cloudflare có 2,15 giây từ cảnh báo tới khi máy khách bị chặn, mỗi vòng trong một lần chạy đơn lẻ, và cả hai tự gỡ chặn sau thời hạn. Đề tài cũng xác định các giới hạn của phương pháp, trong đó có sự phụ thuộc vào mã trạng thái 401 và ngữ nghĩa của phép so sánh địa chỉ khác nhau trong rule tương quan của Wazuh.
 
 Báo cáo gồm ba chương. Chương I trình bày tổng quan về tấn công brute force vào chức năng đăng nhập web, hệ thống SIEM và Wazuh, các thành phần Nginx, iptables, Cloudflare, cùng các giải pháp liên quan. Chương II phân tích yêu cầu và trình bày thiết kế kiến trúc, thu thập nhật ký, luật phát hiện và cơ chế phản ứng tự động. Chương III trình bày môi trường thực nghiệm, quá trình triển khai, các kịch bản thực nghiệm, kết quả và đánh giá. Phần kết luận tổng kết kết quả đạt được, các hạn chế và hướng phát triển.
 
@@ -432,7 +432,7 @@ Lựa chọn cài agent trên host, đã nêu ở mục 2.2.1, xuất phát từ
 
 Thiết kế có hai điểm cần kiểm chứng bằng thực nghiệm. Điểm thứ nhất là lưu lượng tới cổng do Docker công bố được định tuyến qua bảng `nat` rồi đi qua chuỗi `FORWARD` thay vì `INPUT` [22]. Cần kiểm tra luật do `firewall-drop` thêm vào có chặn được lưu lượng tới container Nginx hay không, và nếu không thì cần xử lý thế nào. Điểm thứ hai là máy chủ Ubuntu 26.04 dùng iptables với phần phụ trợ nftables; cần kiểm tra luật của `firewall-drop` có hiển thị và có hiệu lực cùng các luật do Docker tạo ra. Kết quả của cả hai điểm, kể cả khi không chặn được, được ghi lại kèm cách xử lý.
 
-[CHỜ GĐ4: kết quả kiểm chứng hai điểm trên, chuỗi iptables mà luật chặn được thêm vào, và cấu hình cuối cùng nếu cần điều chỉnh.]
+Kết quả kiểm chứng ở mục 3.2.3 cho thấy cả hai điểm không đòi hỏi điều chỉnh cấu hình. Lệnh `firewall-drop` chèn luật `DROP` cho địa chỉ nguồn vào vị trí đầu của cả chuỗi `INPUT` và chuỗi `FORWARD`. Ở chuỗi `FORWARD`, luật này đứng trước bước nhảy vào chuỗi `DOCKER-USER`, nên gói tin tới container Nginx sau khi được chuyển đổi địa chỉ ở bảng `nat` bị loại bỏ trước khi tới các luật của Docker. Với phần phụ trợ nftables, luật của `firewall-drop` và các luật của Docker cùng hiển thị trong kết quả của `iptables -S`, và luật chặn có hiệu lực: máy khách bị chặn không còn nhận được phản hồi. Cấu hình cuối cùng vì vậy giữ nguyên như thiết kế, không cần thêm luật vào chuỗi `DOCKER-USER`.
 
 Việc chặn bằng iptables có tác động toàn máy chủ: trong thời gian bị chặn, địa chỉ bị chặn không truy cập được bất kỳ dịch vụ nào trên máy chủ. Đây là hành vi chấp nhận được với kẻ tấn công, nhưng là lý do cần danh sách trắng và thời gian chặn hữu hạn, trình bày ở mục 2.5.3.
 
@@ -482,9 +482,9 @@ Script được kiểm thử bằng bộ kiểm thử đơn vị giả lập API
 
 Mọi lệnh chặn đều có thời hạn 600 giây. Sau thời hạn này, agent tự gọi lệnh hoàn tác. Thời hạn hữu hạn giới hạn tác động của một cảnh báo sai: một người dùng hợp lệ bị chặn nhầm chỉ mất quyền truy cập trong 10 phút. Thời hạn cũng giữ cho danh sách trên Cloudflare không tăng mãi, phù hợp với giới hạn 10.000 phần tử của gói Free [25]. Trong thực nghiệm, thời hạn có thể được rút ngắn để giảm thời gian chờ giữa các lần chạy.
 
-Danh sách trắng của manager được khai báo bằng các mục `white_list` trong phần cấu hình chung; Active Response không chạy cho các địa chỉ trong danh sách này. Cấu hình hiện tại giữ các mục mặc định là `127.0.0.1` và `localhost`. Địa chỉ quản trị được bảo vệ bằng cách tách đường quản trị: kết nối SSH và dashboard đi qua địa chỉ Tailscale của máy chủ, khác với địa chỉ mạng nội bộ dùng cho nhánh direct.
+Danh sách trắng của manager được khai báo bằng các mục `white_list` trong phần cấu hình chung; Active Response không chạy cho các địa chỉ trong danh sách này. Ngoài các mục mặc định `127.0.0.1` và `localhost`, danh sách trắng chứa địa chỉ Tailscale của máy khách, là địa chỉ dùng cho kết nối SSH quản trị, và hai địa chỉ của máy chủ trên Tailscale và trong mạng nội bộ. Địa chỉ quản trị còn được bảo vệ bằng cách tách đường quản trị: kết nối SSH và dashboard đi qua địa chỉ Tailscale của máy chủ, khác với địa chỉ mạng nội bộ dùng cho nhánh direct. Địa chỉ mạng nội bộ của máy khách không nằm trong danh sách trắng, vì đây là địa chỉ dùng để kiểm chứng việc chặn.
 
-[CHỜ GĐ4: bổ sung địa chỉ quản trị vào `white_list` khi kiểm thử iptables trong mạng nội bộ, và kết quả kiểm tra địa chỉ trong danh sách trắng không bị chặn.]
+Danh sách trắng được kiểm tra bằng cách gửi 12 yêu cầu đăng nhập sai từ địa chỉ Tailscale của máy khách tới nhánh direct. Rule 100101 vẫn kích hoạt, nhưng không có lệnh Active Response nào được thực thi trên agent, iptables không có luật mới, và mọi yêu cầu sau đó vẫn nhận phản hồi của ứng dụng. Như vậy danh sách trắng không làm mất cảnh báo mà chỉ ngăn phản ứng tự động đối với các địa chỉ được liệt kê.
 
 Ngoài danh sách trắng, cơ chế `check_keys` ngăn việc chặn lặp. Khi một địa chỉ tiếp tục gửi yêu cầu trong thời gian bị chặn trên nhánh cf, yêu cầu bị Cloudflare chặn trước khi tới Nginx, nên không sinh thêm cảnh báo. Nếu rule kích hoạt lại trước khi hết hạn, `wazuh-execd` trả về `abort` và script không gọi API lần nữa.
 
@@ -525,7 +525,7 @@ Máy chủ đặt trong mạng gia đình, phía sau NAT, không mở cổng chu
 
 Trong phần lớn thời gian thực nghiệm, máy khách không ở cùng mạng nội bộ với máy chủ, hai máy chỉ kết nối qua Tailscale. Do đó, nhánh direct được kiểm tra tạm qua địa chỉ Tailscale của máy chủ, cùng tiến trình Nginx trên cổng 80. Việc kiểm tra nhánh direct từ mạng nội bộ và thực nghiệm chặn bằng iptables được thực hiện khi máy khách ở cùng mạng nội bộ, vì qua Tailscale địa chỉ của máy khách trùng với địa chỉ dùng cho SSH quản trị.
 
-[CHỜ GĐ4: kết quả kiểm tra nhánh direct từ địa chỉ LAN `192.168.1.183`.]
+Khi máy khách ở cùng mạng nội bộ, nhánh direct được kiểm tra lại từ địa chỉ `192.168.1.183` tới `http://192.168.1.142/login`. Hai yêu cầu với mật khẩu sai và đúng nhận 401 và 200; `access-direct.log` và `auth.json` đều ghi địa chỉ `192.168.1.183`. Hình 3.1 ở mục 3.2.1 là kết quả của lần kiểm tra này.
 
 ### 3.1.2. Phần mềm và phiên bản sử dụng
 
@@ -579,17 +579,17 @@ Trước khi triển khai, ứng dụng được kiểm thử bằng `go vet` v�
 | Nhánh cf, máy khách tự gửi `CF-Connecting-IP` giả | 403 do Cloudflare trả về, yêu cầu không tới Nginx |
 | Phân giải tên miền `monitor-lab` | Địa chỉ của Cloudflare, tiêu đề `server: cloudflare` |
 
-Kết quả cho thấy địa chỉ trong nhật ký là địa chỉ thật trên cả hai nhánh, và máy khách không thể thay đổi địa chỉ này bằng trường tiêu đề. Trên nhánh cf, địa chỉ công khai ghi trong nhật ký trùng với địa chỉ mà dịch vụ kiểm tra của Cloudflare báo cho máy khách. Ba dòng nhật ký tương ứng với một lần thất bại trên mỗi nguồn như sau:
+Kết quả cho thấy địa chỉ trong nhật ký là địa chỉ thật trên cả hai nhánh, và máy khách không thể thay đổi địa chỉ này bằng trường tiêu đề. Trên nhánh cf, địa chỉ công khai ghi trong nhật ký trùng với địa chỉ mà dịch vụ kiểm tra của Cloudflare báo cho máy khách. Ba dòng nhật ký tương ứng với một lần thất bại trên mỗi nguồn như sau, trong đó dòng của nhánh direct lấy từ lần kiểm tra trong mạng nội bộ ở mục 3.1.1:
 
 ```
-access-direct.log: 100.86.126.91 - - [10/Nov/2026:01:54:10 +0000] "POST /login HTTP/1.1" 401 20 "-" "curl/8.22.0"
+access-direct.log: 192.168.1.183 - - [05/Dec/2026:11:55:55 +0000] "POST /login HTTP/1.1" 401 20 "-" "curl/8.22.0"
 access-cf.log:     HOME_PUBLIC_IP - - [10/Nov/2026:02:04:44 +0000] "POST /login HTTP/1.1" 401 20 "-" "curl/8.22.0"
 auth.json:         {"time":"2026-11-10T02:04:44.984069337Z","level":"INFO","msg":"login_failed","user":"admin","srcip":"HOME_PUBLIC_IP"}
 ```
 
 ![Kết quả 401 và 200 cùng dòng nhật ký trên nhánh direct](docs/notes/images/01-log-direct.png)
 
-<div align="center"><em>Hình 3.1. Kiểm tra nhánh direct: phản hồi 401, 200 và dòng nhật ký tương ứng</em></div>
+<div align="center"><em>Hình 3.1. Kiểm tra nhánh direct từ mạng nội bộ: phản hồi 401, 200 và dòng nhật ký tương ứng</em></div>
 
 ![Kết quả 401 và 200 cùng dòng nhật ký trên nhánh cf](docs/notes/images/01-log-cf.png)
 
@@ -692,17 +692,44 @@ Sự kiện chặn trên Cloudflare được truy vấn qua API GraphQL, với h
 
 Việc gỡ chặn sau thời hạn cũng được kiểm tra. Script ghi lệnh xóa hoàn tất sau 0,59 giây lúc 07:02:22. Yêu cầu cuối cùng còn nhận 403 lúc 07:02:19,322 và yêu cầu đầu tiên không bị chặn, nhận 405 từ ứng dụng, lúc 07:02:30,095. Từ lệnh thêm tới lệnh xóa là 623 giây, dài hơn thời hạn 600 giây khoảng 23 giây; nguyên nhân của chênh lệch này chưa được xác minh. Trong giai đoạn chờ gỡ chặn, máy khách hỏi mỗi 10 giây, nên thời điểm hết chặn chỉ chính xác ở mức 10 giây. Sau khi gỡ, danh sách rỗng.
 
-Trên nhánh direct, cấu hình `firewall-drop` cho rule 100101 và việc kiểm chứng hai điểm nêu ở mục 2.5.1 cần máy khách ở cùng mạng nội bộ với máy chủ.
+Trên nhánh direct, lệnh `firewall-drop` được gắn với rule 100101 bằng một khối `active-response` với `location` là `local` và thời hạn 600 giây, bằng thời hạn của nhánh cf để hai nhánh so sánh được. Lệnh này đã có trong cấu hình mặc định của manager, nên không cần khai báo lệnh mới. Danh sách trắng được bổ sung như trình bày ở mục 2.5.3. Sau khi tạo lại container manager, cấu hình trong container có khối mới và agent vẫn ở trạng thái hoạt động.
 
-[CHỜ GĐ4: cấu hình `firewall-drop`, luật iptables được thêm, kết quả chặn và gỡ chặn, dòng thời gian tương tự Bảng 3.7 cho nhánh direct.]
+Vòng chặn được kiểm tra khi máy khách ở cùng mạng nội bộ với máy chủ. Từ địa chỉ `192.168.1.183`, máy khách gửi 20 yêu cầu đăng nhập sai cách nhau 0,5 giây, với thời gian chờ tối đa 2 giây cho mỗi yêu cầu, sau đó gửi `GET /login` mỗi 10 giây cho tới khi hết bị chặn. Trạng thái iptables được lấy qua đường quản trị Tailscale trước, trong và sau thời gian chặn. Đồng hồ của máy khách và máy chủ lệch lần lượt 3,4 ms và 1,5 ms so với máy chủ thời gian. Các mốc thời gian được trình bày ở Bảng 3.8.
+
+<div align="center"><em>Bảng 3.8. Dòng thời gian của vòng chặn bằng iptables</em></div>
+
+| Mốc | Thời điểm, UTC | Nguồn dữ liệu |
+|---|---|---|
+| Phản hồi của yêu cầu sai đầu tiên | 11:59:48,877 | Nhật ký phía máy khách |
+| Phản hồi của yêu cầu sai thứ 10 | 11:59:53,565 | Nhật ký phía máy khách |
+| Cảnh báo 100101 | 11:59:53,712 | `alerts.json` |
+| `firewall-drop` nhận lệnh thêm | 11:59:53, độ phân giải 1 giây | `active-responses.log` |
+| Yêu cầu thứ 11 được gửi và không nhận được phản hồi | khoảng 11:59:54,08 | Nhật ký phía máy khách |
+| Máy khách ghi nhận lỗi hết thời gian chờ đầu tiên | 11:59:56,083 | Nhật ký phía máy khách |
+| `firewall-drop` nhận lệnh xóa | 12:09:54, độ phân giải 1 giây | `active-responses.log` |
+| Phản hồi đầu tiên sau khi gỡ chặn | 12:09:56,058 | Nhật ký phía máy khách |
+
+Cảnh báo 100101 xuất hiện 0,15 giây sau phản hồi của yêu cầu sai thứ 10. Yêu cầu thứ 11 được gửi khoảng 0,37 giây sau cảnh báo và không nhận được phản hồi, nên luật chặn có hiệu lực trong vòng 0,37 giây kể từ cảnh báo. Luật `DROP` loại bỏ gói tin mà không phản hồi, nên máy khách chỉ ghi nhận lỗi khi hết thời gian chờ 2 giây. Theo định nghĩa ở mục 3.3, mốc bị chặn là thời điểm máy khách ghi nhận lỗi, tức 11:59:56,083; khoảng 2,37 giây từ cảnh báo tới mốc này vì vậy bao gồm thời gian chờ của máy khách. Ngoài 10 yêu cầu sai tạo nên điều kiện của rule, không có yêu cầu nào tới được ứng dụng; 10 yêu cầu sai còn lại và mọi yêu cầu thăm dò trong thời gian chặn đều hết thời gian chờ.
+
+Nhật ký Active Response của agent cũng được Wazuh theo dõi, nên việc thêm và gỡ luật sinh các cảnh báo có sẵn 651 lúc 11:59:55,720 và 652 lúc 12:09:55,879. Lệnh xóa chạy 601 giây sau lệnh thêm, với độ phân giải 1 giây của nhật ký. Yêu cầu cuối cùng còn bị chặn được gửi khoảng 12:09:44 và phản hồi đầu tiên sau khi gỡ chặn được nhận lúc 12:09:56,058, phù hợp với thời điểm của lệnh xóa. Hình 3.7 cho thấy cảnh báo 100101 của lần chạy này cùng hai cảnh báo 651 và 652; cảnh báo 100101 còn lại thuộc lần kiểm tra danh sách trắng ở mục 2.5.3 và không đi kèm cảnh báo 651. Dashboard hiển thị thời gian theo giờ địa phương, lệch 7 giờ so với UTC.
+
+![Cảnh báo 100101, 651 và 652 trên Wazuh dashboard](docs/notes/images/04-alerts-dashboard.png)
+
+<div align="center"><em>Hình 3.7. Cảnh báo brute force và cảnh báo thêm, gỡ luật chặn của firewall-drop trên Wazuh dashboard</em></div>
+
+Trạng thái iptables ở Hình 3.8 xác nhận phân tích ở mục 2.5.1. Trong thời gian chặn, luật `-s 192.168.1.183/32 -j DROP` đứng đầu chuỗi `INPUT` và chuỗi `FORWARD`, trước bước nhảy vào `DOCKER-USER`; sau khi gỡ chặn, hai chuỗi trở về trạng thái ban đầu. Lệnh lấy trạng thái iptables trong thời gian chặn chạy qua SSH trên Tailscale và thành công, nên đường quản trị không bị ảnh hưởng. Bộ đếm gói tin của từng chuỗi không được đo; việc gói tin bị loại tại chuỗi `FORWARD` được suy ra từ đường đi của lưu lượng đã chuyển đổi địa chỉ và vị trí của luật.
+
+![Trạng thái iptables trong và sau thời gian chặn](docs/notes/images/04-iptables.png)
+
+<div align="center"><em>Hình 3.8. Trạng thái iptables trong và sau thời gian chặn cùng nhật ký phía máy khách</em></div>
 
 ### 3.2.4. Triển khai các phần mở rộng
 
 Phần mở rộng E1 và E2 được triển khai cùng bộ rule ở mục 3.2.2. E1 đã được kiểm tra bằng lưu lượng thật trên cả hai nhánh, với rule 100105 trong Bảng 3.6. E2 được kiểm tra thêm bằng phương pháp phát lại nhật ký, trình bày ở mục 3.3.5.
 
-Phần mở rộng E3 được kiểm tra chức năng bằng cách bật cấu hình giới hạn tốc độ rồi gửi liên tiếp 12 yêu cầu đăng nhập sai qua mỗi nhánh. Cấu hình cơ sở, khi thư mục `e3` không được gắn, vẫn qua bước kiểm tra cú pháp và chạy như trước. Kết quả khi bật E3 được trình bày ở Bảng 3.8.
+Phần mở rộng E3 được kiểm tra chức năng bằng cách bật cấu hình giới hạn tốc độ rồi gửi liên tiếp 12 yêu cầu đăng nhập sai qua mỗi nhánh. Cấu hình cơ sở, khi thư mục `e3` không được gắn, vẫn qua bước kiểm tra cú pháp và chạy như trước. Kết quả khi bật E3 được trình bày ở Bảng 3.9.
 
-<div align="center"><em>Bảng 3.8. Kiểm tra chức năng giới hạn tốc độ tại Nginx</em></div>
+<div align="center"><em>Bảng 3.9. Kiểm tra chức năng giới hạn tốc độ tại Nginx</em></div>
 
 | Nhánh | Số phản hồi 401 | Số phản hồi 429 | Yêu cầu 429 đầu tiên | Cảnh báo của đề tài |
 |---|---|---|---|---|
@@ -713,9 +740,9 @@ Kết quả khớp với tham số `burst=5 nodelay`: yêu cầu đầu và 5 y�
 
 Phần mở rộng E4 được triển khai bằng script tích hợp gắn vào container manager. Khi chạy thử lần đầu, script báo lỗi kết nối. Nguyên nhân là trình thông dịch Python đi kèm Wazuh không có kho chứng chỉ gốc mặc định, nên việc xác thực chứng chỉ TLS của máy chủ Telegram thất bại. Script được sửa để dùng kho chứng chỉ của hệ điều hành trong image. Một sự cố khác là script được gắn dưới dạng một tệp đơn lẻ, nên khi tệp trên máy chủ được thay thế, container vẫn thấy phiên bản cũ; mỗi lần sửa script phải tạo lại container manager.
 
-Sau khi sửa, cảnh báo 100121 được tạo bằng cách phát lại 6 sự kiện thất bại từ 6 địa chỉ cho một tài khoản thử nghiệm. Các mốc thời gian được trình bày ở Bảng 3.9.
+Sau khi sửa, cảnh báo 100121 được tạo bằng cách phát lại 6 sự kiện thất bại từ 6 địa chỉ cho một tài khoản thử nghiệm. Các mốc thời gian được trình bày ở Bảng 3.10.
 
-<div align="center"><em>Bảng 3.9. Dòng thời gian gửi cảnh báo qua Telegram</em></div>
+<div align="center"><em>Bảng 3.10. Dòng thời gian gửi cảnh báo qua Telegram</em></div>
 
 | Mốc | Thời điểm, UTC | Nguồn dữ liệu |
 |---|---|---|
@@ -729,13 +756,13 @@ Phần mở rộng E5 được kiểm tra trên mô-đun MITRE ATT&CK của dash
 
 ![Mô-đun MITRE ATT&CK lọc theo rule của đề tài](docs/notes/images/06-mitre-dashboard.png)
 
-<div align="center"><em>Hình 3.7. Cảnh báo của đề tài trên mô-đun MITRE của Wazuh dashboard</em></div>
+<div align="center"><em>Hình 3.9. Cảnh báo của đề tài trên mô-đun MITRE của Wazuh dashboard</em></div>
 
 ## 3.3. Kịch bản thực nghiệm
 
-Thực nghiệm gồm sáu kịch bản, ký hiệu S1 đến S6, được tóm tắt ở Bảng 3.10. Mỗi kịch bản kiểm tra một khả năng của hệ thống hoặc xác định một giới hạn của nó.
+Thực nghiệm gồm sáu kịch bản, ký hiệu S1 đến S6, được tóm tắt ở Bảng 3.11. Mỗi kịch bản kiểm tra một khả năng của hệ thống hoặc xác định một giới hạn của nó.
 
-<div align="center"><em>Bảng 3.10. Các kịch bản thực nghiệm</em></div>
+<div align="center"><em>Bảng 3.11. Các kịch bản thực nghiệm</em></div>
 
 | Mã | Kịch bản | Nhánh | Kết quả mong đợi |
 |---|---|---|---|
@@ -748,9 +775,9 @@ Thực nghiệm gồm sáu kịch bản, ký hiệu S1 đến S6, được tóm 
 
 Phương pháp thu số liệu áp dụng chung cho mọi kịch bản. Công cụ sinh tải, đặt trong kho mã tấn công riêng của nhóm, nhận các tham số kịch bản, địa chỉ đích, tốc độ gửi và danh sách mật khẩu. Với mỗi yêu cầu, công cụ ghi một dòng vào tệp `attack.csv` gồm bốn cột: thời điểm nhận phản hồi hoặc lỗi theo giờ UTC, mã trạng thái HTTP, độ trễ tính bằng mili giây và loại lỗi kết nối nếu có. Công cụ Hydra được dùng song song để minh họa một công cụ thực tế, còn số liệu định lượng chỉ lấy từ `attack.csv`.
 
-Sau mỗi lần chạy, thư mục kết quả của lần chạy chứa `attack.csv`, đoạn trích `alerts.json` của manager, đoạn trích `active-responses.log` của agent, và tệp `config.txt` ghi địa chỉ nguồn theo phía máy chủ, mã commit, ngưỡng và thời hạn chặn. Script `metrics.py` đọc các tệp này và tính các chỉ số ở Bảng 3.11. Mỗi kịch bản được chạy 5 lần.
+Sau mỗi lần chạy, thư mục kết quả của lần chạy chứa `attack.csv`, đoạn trích `alerts.json` của manager, đoạn trích `active-responses.log` của agent, và tệp `config.txt` ghi địa chỉ nguồn theo phía máy chủ, mã commit, ngưỡng và thời hạn chặn. Script `metrics.py` đọc các tệp này và tính các chỉ số ở Bảng 3.12. Mỗi kịch bản được chạy 5 lần.
 
-<div align="center"><em>Bảng 3.11. Các chỉ số đánh giá</em></div>
+<div align="center"><em>Bảng 3.12. Các chỉ số đánh giá</em></div>
 
 | Chỉ số | Định nghĩa |
 |---|---|
@@ -769,7 +796,9 @@ Kịch bản S1 mô phỏng dò mật khẩu T1110.001 từ một địa chỉ t
 
 Kịch bản S1 được chạy thêm với các ngưỡng 5, 10 và 20 lần trong 60 giây để đánh giá ảnh hưởng của ngưỡng, như đã nêu ở mục 2.4.2.
 
-[CHỜ GĐ4, GĐ7: cấu hình chạy, kết quả 5 lần chạy và kết quả theo ba ngưỡng.]
+Vòng chặn ở mục 3.2.3 là một lần chạy đơn lẻ của kịch bản này với 20 yêu cầu sai và ngưỡng 10.
+
+[CHỜ GĐ7: kết quả 5 lần chạy bằng công cụ sinh tải và kết quả theo ba ngưỡng.]
 
 ### 3.3.2. Brute force qua Cloudflare
 
@@ -797,7 +826,7 @@ Phương pháp phát lại chỉ đánh giá được khả năng phát hiện, 
 
 Một lần chạy thử phát lại đã được thực hiện với 12 sự kiện cho tài khoản `admin` từ 6 địa chỉ, mỗi sự kiện cách nhau 1 giây. Cả 12 sự kiện được giải mã và khớp rule 100120, với trường `replay` có trong dữ liệu cảnh báo. Rule 100121 kích hoạt hai lần, ở sự kiện phát lại thứ 5 và thứ 10. Lần kích hoạt đầu xảy ra ở sự kiện thứ 5 chứ không phải thứ 6, vì trong cửa sổ 300 giây còn một sự kiện thất bại thật của cùng tài khoản do một lần kiểm tra trước đó. Rule đếm cả sự kiện thật lẫn sự kiện phát lại, đúng với thiết kế. Do đó, khi chạy S5 không được gửi lưu lượng thật cho cùng tài khoản trong cửa sổ 300 giây. Ngoài ra, các cảnh báo xuất hiện theo cặp cách nhau khoảng 2 giây dù các dòng được ghi cách nhau 1 giây, cho thấy logcollector đọc tệp theo đợt.
 
-[CHỜ GĐ4, GĐ7: kết quả nhánh direct với địa chỉ phụ và kết quả 5 lần chạy phát lại.]
+[CHỜ GĐ7: kết quả nhánh direct với địa chỉ phụ và kết quả 5 lần chạy phát lại.]
 
 ### 3.3.6. Người dùng hợp lệ nhập sai mật khẩu
 
@@ -807,17 +836,19 @@ Kịch bản S6 kiểm tra cảnh báo sai. Một người dùng hợp lệ nh�
 
 ## 3.4. Kết quả và đánh giá
 
-Mục này tổng hợp kết quả theo các chỉ số ở Bảng 3.11. Tại thời điểm viết bản nháp, số liệu có được gồm các lần kiểm tra trong quá trình triển khai ở mục 3.2 và lần phát lại ở mục 3.3.5. Kết quả của 5 lần chạy cho mỗi kịch bản được bổ sung vào các bảng dưới đây sau khi hoàn tất thực nghiệm.
+Mục này tổng hợp kết quả theo các chỉ số ở Bảng 3.12. Tại thời điểm viết bản nháp, số liệu có được gồm các lần kiểm tra trong quá trình triển khai ở mục 3.2 và lần phát lại ở mục 3.3.5. Kết quả của 5 lần chạy cho mỗi kịch bản được bổ sung vào các bảng dưới đây sau khi hoàn tất thực nghiệm.
 
 ### 3.4.1. Thời gian phát hiện và thời gian ngăn chặn
 
 Lần chạy đơn lẻ của vòng chặn qua Cloudflare cho các khoảng thời gian sau, tính lại bằng `metrics.py` từ dữ liệu thô. Từ yêu cầu sai thứ 10, tức thời điểm điều kiện của rule được thỏa mãn phía máy khách, tới cảnh báo 100111 mất 1,53 giây. Từ cảnh báo tới khi máy khách nhận 403 mất 2,15 giây. Tổng thời gian từ yêu cầu sai thứ 10 tới khi bị chặn là 3,68 giây.
 
+Lần chạy đơn lẻ của vòng chặn bằng iptables ở Bảng 3.8 cho các khoảng tương ứng như sau. Từ yêu cầu sai thứ 10 tới cảnh báo 100101 mất 0,15 giây, và luật chặn có hiệu lực trong vòng 0,37 giây sau cảnh báo. Theo định nghĩa mốc bị chặn ở Bảng 3.12, khoảng từ cảnh báo tới khi bị chặn là 2,37 giây, trong đó 2 giây là thời gian chờ của máy khách. Khi so sánh hai nhánh, chênh lệch này cần được tách ra, vì nó phát sinh từ cách đo phía máy khách chứ không từ cơ chế chặn. Thời gian tới cảnh báo của hai lần chạy, 1,53 giây trên nhánh cf và 0,15 giây trên nhánh direct, cũng khác nhau; chênh lệch này phù hợp với nhận xét về chu kỳ đọc tệp của logcollector ở đoạn dưới.
+
 Thời gian từ cảnh báo tới khi bị chặn có thể được phân tách thêm. Theo nhật ký của script, thao tác thêm phần tử trên Cloudflare hoàn tất sau 0,51 giây kể từ khi gửi, và phần tử được tạo trong cùng giây với dòng nhật ký của script. Phần còn lại gồm thời gian manager chuyển lệnh xuống agent, thời gian thực thi giao thức `check_keys`, và thời gian để thay đổi của danh sách có hiệu lực trên hạ tầng của Cloudflare. Độ phân giải 1 giây của nhật ký Active Response không cho phép tách chính xác các thành phần này.
 
 Thời gian từ sự kiện tới cảnh báo có nguồn gốc chủ yếu từ chu kỳ đọc tệp của logcollector. Lần phát lại ở mục 3.3.5 cho thấy các sự kiện được đọc theo đợt khoảng 2 giây. Trong lần kiểm tra E4, cảnh báo 100121 xuất hiện 0,24 giây sau sự kiện cuối, cho thấy độ trễ này dao động tùy thời điểm sự kiện rơi vào chu kỳ đọc.
 
-<div align="center"><em>Bảng 3.12. Thời gian phát hiện và ngăn chặn theo kịch bản, trung bình 5 lần chạy</em></div>
+<div align="center"><em>Bảng 3.13. Thời gian phát hiện và ngăn chặn theo kịch bản, trung bình 5 lần chạy</em></div>
 
 | Kịch bản | Thời gian tới cảnh báo, giây | Thời gian tới khi bị chặn, giây | Cảnh báo tới khi bị chặn, giây |
 |---|---|---|---|
@@ -829,9 +860,11 @@ Thời gian từ sự kiện tới cảnh báo có nguồn gốc chủ yếu t�
 
 Trong lần chạy đơn lẻ qua Cloudflare, ngoài 10 yêu cầu sai tạo nên điều kiện của rule, có 4 yêu cầu tới được ứng dụng trong khoảng từ yêu cầu sai thứ 10 tới khi bị chặn, trong đó 2 yêu cầu sau thời điểm cảnh báo. Lần chạy này gửi yêu cầu thăm dò khoảng mỗi 0,5 giây; với một công cụ gửi nhanh hơn, số yêu cầu lọt qua trong cùng khoảng 3,68 giây sẽ tăng tương ứng với tốc độ gửi. Do đó, chỉ số này cần được đánh giá cùng với tốc độ của công cụ trong từng lần chạy.
 
+Trong lần chạy đơn lẻ bằng iptables, số yêu cầu tới ứng dụng đúng bằng ngưỡng 10, và không có yêu cầu nào tới ứng dụng sau cảnh báo. Yêu cầu thứ 11, gửi khoảng 0,52 giây sau phản hồi của yêu cầu sai thứ 10, đã bị chặn. Với tốc độ gửi này, độ trễ dưới 0,37 giây của cơ chế chặn tại máy chủ nhỏ hơn khoảng cách giữa hai yêu cầu.
+
 Với cấu hình E3, mỗi đợt 12 yêu cầu chỉ có 6 yêu cầu tới ứng dụng. Giới hạn tốc độ tại proxy vì vậy làm giảm số yêu cầu lọt qua ngay từ đợt đầu mà không cần chờ SIEM. Đổi lại, như phân tích ở mục 3.4.3, SIEM không phát hiện được đợt tấn công này.
 
-<div align="center"><em>Bảng 3.13. Số yêu cầu tới ứng dụng trước khi bị chặn, trung bình 5 lần chạy</em></div>
+<div align="center"><em>Bảng 3.14. Số yêu cầu tới ứng dụng trước khi bị chặn, trung bình 5 lần chạy</em></div>
 
 | Kịch bản | Tốc độ gửi, yêu cầu mỗi giây | Tính từ đầu | Tính từ cảnh báo |
 |---|---|---|---|
@@ -847,7 +880,7 @@ Hiện tượng thứ hai thuộc tương tác giữa E3 và rule theo IP. Khi b
 
 Ảnh hưởng của ngưỡng tới thời gian phát hiện và tỷ lệ cảnh báo sai được đánh giá bằng S1 với ba ngưỡng và S6. Về lý thuyết, với tốc độ gửi không đổi, thời gian tới cảnh báo tỷ lệ thuận với ngưỡng, còn khả năng cảnh báo sai giảm khi ngưỡng tăng.
 
-<div align="center"><em>Bảng 3.14. Ảnh hưởng của ngưỡng phát hiện trong kịch bản S1</em></div>
+<div align="center"><em>Bảng 3.15. Ảnh hưởng của ngưỡng phát hiện trong kịch bản S1</em></div>
 
 | Ngưỡng trong 60 giây | Thời gian tới cảnh báo, giây | Số yêu cầu lọt qua | Cảnh báo trong S6 |
 |---|---|---|---|
@@ -857,9 +890,9 @@ Hiện tượng thứ hai thuộc tương tác giữa E3 và rule theo IP. Khi b
 
 ### 3.4.4. So sánh hai cơ chế chặn iptables và Cloudflare
 
-Hai cơ chế chặn khác nhau ở vị trí, phạm vi và cách biểu hiện, được so sánh ở Bảng 3.15. Các đặc điểm định tính dựa trên thiết kế và kết quả triển khai; các cột số liệu được bổ sung sau thực nghiệm.
+Hai cơ chế chặn khác nhau ở vị trí, phạm vi và cách biểu hiện, được so sánh ở Bảng 3.16. Các đặc điểm định tính dựa trên thiết kế và kết quả triển khai. Các dòng số liệu lấy từ một lần chạy đơn lẻ của mỗi nhánh ở mục 3.2.3 và sẽ được cập nhật bằng kết quả 5 lần chạy.
 
-<div align="center"><em>Bảng 3.15. So sánh chặn bằng iptables và Cloudflare</em></div>
+<div align="center"><em>Bảng 3.16. So sánh chặn bằng iptables và Cloudflare</em></div>
 
 | Tiêu chí | iptables | Cloudflare |
 |---|---|---|
@@ -870,7 +903,11 @@ Hai cơ chế chặn khác nhau ở vị trí, phạm vi và cách biểu hiện
 | Phụ thuộc bên ngoài | Không | API của Cloudflare, khóa API |
 | Lưu lượng tới máy chủ khi bị chặn | Gói tin vẫn tới máy chủ nhưng bị loại bỏ | Không tới máy chủ |
 | Giới hạn số địa chỉ | Không có giới hạn cố định | 10.000 phần tử trên gói Free |
-| Cảnh báo tới khi bị chặn | [CHỜ GĐ4, GĐ7] | 2,15 giây trong lần chạy đơn lẻ |
+| Cảnh báo tới khi bị chặn | Không quá 0,37 giây theo thời điểm gửi; 2,37 giây theo thời điểm máy khách ghi nhận lỗi | 2,15 giây |
+| Yêu cầu tới ứng dụng sau cảnh báo | 0 | 2 |
+| Từ lệnh thêm tới lệnh xóa | 601 giây | 623 giây |
+
+Trong hai lần chạy này, cơ chế chặn tại máy chủ có độ trễ thấp hơn. Kết quả này phù hợp với việc luật iptables được thêm cục bộ, còn thay đổi danh sách trên Cloudflare đi qua một API bất đồng bộ và cần thời gian để có hiệu lực trên hạ tầng của Cloudflare. Khoảng từ lệnh thêm tới lệnh xóa trên nhánh direct sát với thời hạn 600 giây, trong khi trên nhánh cf dài hơn khoảng 23 giây; nguyên nhân của chênh lệch trên nhánh cf chưa được xác minh.
 
 Ưu điểm của chặn qua Cloudflare là lưu lượng của kẻ tấn công không tới máy chủ gốc và phạm vi chặn được giới hạn trong một tên miền con. Nhược điểm là phụ thuộc vào API bên ngoài, với thao tác danh sách bất đồng bộ và giới hạn số phần tử. Chặn bằng iptables không phụ thuộc bên ngoài nhưng ảnh hưởng mọi dịch vụ trên máy chủ và không áp dụng được khi lưu lượng đi qua CDN.
 
@@ -892,9 +929,9 @@ Thứ sáu, môi trường thực nghiệm gồm một máy chủ chạy cả �
 
 ## 3.5. Kết luận chương 3
 
-Chương III đã trình bày việc triển khai hệ thống theo thiết kế và các kết quả kiểm tra. Ứng dụng đăng nhập và Nginx ghi đúng địa chỉ thật của máy khách trên cả hai nhánh, và máy khách không thể thay đổi địa chỉ này bằng trường tiêu đề. Bộ rule đạt 16 trên 16 tình huống kiểm thử và hoạt động đúng với lưu lượng thật, kể cả rule phát hiện đăng nhập thành công sau brute force. Vòng chặn qua Cloudflare hoạt động đầy đủ từ phát hiện tới chặn và tự gỡ chặn, với 2,15 giây từ cảnh báo tới khi bị chặn trong lần chạy đơn lẻ. Các phần mở rộng giới hạn tốc độ tại proxy, gửi cảnh báo qua Telegram và ánh xạ MITRE ATT&CK đã được triển khai và kiểm tra chức năng.
+Chương III đã trình bày việc triển khai hệ thống theo thiết kế và các kết quả kiểm tra. Ứng dụng đăng nhập và Nginx ghi đúng địa chỉ thật của máy khách trên cả hai nhánh, và máy khách không thể thay đổi địa chỉ này bằng trường tiêu đề. Bộ rule đạt 16 trên 16 tình huống kiểm thử và hoạt động đúng với lưu lượng thật, kể cả rule phát hiện đăng nhập thành công sau brute force. Vòng chặn qua Cloudflare hoạt động đầy đủ từ phát hiện tới chặn và tự gỡ chặn, với 2,15 giây từ cảnh báo tới khi bị chặn trong lần chạy đơn lẻ. Vòng chặn bằng iptables trên nhánh direct cũng hoạt động đầy đủ: luật chặn có hiệu lực trong vòng 0,37 giây sau cảnh báo, không có yêu cầu nào tới ứng dụng sau cảnh báo, và luật được gỡ sau thời hạn. Luật do `firewall-drop` thêm vào chặn được lưu lượng tới container mà không cần cấu hình bổ sung, và danh sách trắng ngăn phản ứng tự động với địa chỉ quản trị mà vẫn giữ cảnh báo. Các phần mở rộng giới hạn tốc độ tại proxy, gửi cảnh báo qua Telegram và ánh xạ MITRE ATT&CK đã được triển khai và kiểm tra chức năng.
 
-Các phần còn chờ là thực nghiệm chặn bằng iptables trên nhánh direct và kết quả 5 lần chạy cho từng kịch bản. Các hạn chế chính đã được xác định gồm sự phụ thuộc vào mã trạng thái, ngữ nghĩa của `different_srcip` và khả năng né ngưỡng cố định.
+Phần còn chờ là kết quả 5 lần chạy cho từng kịch bản. Các hạn chế chính đã được xác định gồm sự phụ thuộc vào mã trạng thái, ngữ nghĩa của `different_srcip` và khả năng né ngưỡng cố định.
 
 # KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN
 
@@ -906,13 +943,13 @@ Về thu thập dữ liệu, hệ thống xác định đúng địa chỉ thậ
 
 Về phát hiện, bộ rule kế thừa rule có sẵn của Wazuh và đạt 16 trên 16 tình huống kiểm thử tự động. Ngoài rule bắt buộc, đề tài triển khai rule phát hiện đăng nhập thành công sau brute force và rule phát hiện tấn công phân tán theo tài khoản, cùng ánh xạ sang các kỹ thuật T1110 của MITRE ATT&CK.
 
-Về phản ứng, vòng chặn qua Cloudflare hoạt động đầy đủ, từ cảnh báo tới khi máy khách bị chặn mất 2,15 giây trong lần chạy đơn lẻ, và tự gỡ chặn sau thời hạn. Việc chặn chỉ áp dụng cho tên miền con của thực nghiệm. Các phần mở rộng giới hạn tốc độ tại proxy và gửi cảnh báo qua Telegram đã được triển khai và kiểm tra chức năng.
+Về phản ứng, cả hai vòng chặn hoạt động đầy đủ và tự gỡ chặn sau thời hạn. Trên nhánh direct, luật iptables có hiệu lực trong vòng 0,37 giây sau cảnh báo và không có yêu cầu nào tới ứng dụng sau cảnh báo. Trên nhánh cf, từ cảnh báo tới khi máy khách bị chặn mất 2,15 giây, và việc chặn chỉ áp dụng cho tên miền con của thực nghiệm. Các số liệu này lấy từ một lần chạy đơn lẻ của mỗi nhánh. Các phần mở rộng giới hạn tốc độ tại proxy và gửi cảnh báo qua Telegram đã được triển khai và kiểm tra chức năng.
 
 Toàn bộ cấu hình được quản lý trong kho mã, không chứa thông tin bí mật, và có thể dựng lại bằng Docker Compose. Mỗi con số trong báo cáo truy được về một tệp dữ liệu thô.
 
 ## Hạn chế
 
-Hệ thống còn các hạn chế sau. Phương pháp phát hiện phụ thuộc vào việc ứng dụng trả mã 401 khi đăng nhập sai. Rule theo tài khoản không đếm được số địa chỉ phân biệt, nên có thể kích hoạt với chỉ hai địa chỉ. Ngưỡng cố định có thể bị né bằng tấn công tốc độ thấp và có thể gây chặn nhầm khi nhiều người dùng chung một địa chỉ NAT. Giới hạn tốc độ tại proxy làm SIEM không ghi nhận các đợt tấn công ngắn. Thực nghiệm chặn bằng iptables và đánh giá định lượng qua nhiều lần chạy chưa được hoàn tất tại thời điểm viết bản nháp này.
+Hệ thống còn các hạn chế sau. Phương pháp phát hiện phụ thuộc vào việc ứng dụng trả mã 401 khi đăng nhập sai. Rule theo tài khoản không đếm được số địa chỉ phân biệt, nên có thể kích hoạt với chỉ hai địa chỉ. Ngưỡng cố định có thể bị né bằng tấn công tốc độ thấp và có thể gây chặn nhầm khi nhiều người dùng chung một địa chỉ NAT. Giới hạn tốc độ tại proxy làm SIEM không ghi nhận các đợt tấn công ngắn. Đánh giá định lượng qua nhiều lần chạy chưa được hoàn tất tại thời điểm viết bản nháp này.
 
 ## Hướng phát triển
 
@@ -1424,7 +1461,25 @@ if __name__ == "__main__":
     sys.exit(run(sys.argv))
 ```
 
-[CHỜ GĐ4: khai báo Active Response `firewall-drop` cho rule 100101.]
+Khai báo Active Response `firewall-drop` cho rule 100101 và danh sách trắng trong cấu hình manager. Lệnh `firewall-drop` có sẵn trong cấu hình mặc định của Wazuh nên không được khai báo lại:
+
+```xml
+<global>
+  <white_list>127.0.0.1</white_list>
+  <white_list>^localhost.localdomain$</white_list>
+  <!-- kmam: Exempt the administrator's Tailscale SSH address and both server addresses. -->
+  <white_list>100.86.126.91</white_list>
+  <white_list>100.109.212.65</white_list>
+  <white_list>192.168.1.142</white_list>
+</global>
+
+<active-response>
+  <command>firewall-drop</command>
+  <location>local</location>
+  <rules_id>100101</rules_id>
+  <timeout>600</timeout>
+</active-response>
+```
 
 ## Phụ lục D. Script tấn công thử nghiệm
 

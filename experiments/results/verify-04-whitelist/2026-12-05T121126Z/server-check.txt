@@ -1,0 +1,9 @@
+
+---
+-P INPUT ACCEPT
+-A INPUT -j ts-input
+-P FORWARD DROP
+-A FORWARD -j DOCKER-USER
+-A FORWARD -j DOCKER-FORWARD
+-A FORWARD -j ts-forward
+---

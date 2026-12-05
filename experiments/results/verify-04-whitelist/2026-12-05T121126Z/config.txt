@@ -1,0 +1,8 @@
+# Phase 4 white_list check: client Kali via Tailscale (whitelisted), direct-branch listener on the
+# server's Tailscale address. 12 failed POST /login 0.5 s apart, then 3 GET /login 5 s apart.
+srcip=100.86.126.91
+scenario=verify-04-whitelist
+branch=direct
+commit=92ca0ee
+threshold=10/60s
+timeout=600
