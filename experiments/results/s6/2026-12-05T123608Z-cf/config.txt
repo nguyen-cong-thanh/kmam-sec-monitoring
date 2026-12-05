@@ -1,0 +1,9 @@
+# Scenario S6: legitimate user, 3 wrong passwords 5 s apart, then the correct one.
+# srcip is the home public IPv4 address seen by Cloudflare, replaced by a label in all files of this run.
+srcip=HOME_PUBLIC_IP
+scenario=S6
+branch=cf
+run=4
+commit=9e827f6
+threshold=10/60s
+timeout=600

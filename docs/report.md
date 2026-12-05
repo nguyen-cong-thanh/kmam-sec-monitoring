@@ -826,13 +826,19 @@ Phương pháp phát lại chỉ đánh giá được khả năng phát hiện, 
 
 Một lần chạy thử phát lại đã được thực hiện với 12 sự kiện cho tài khoản `admin` từ 6 địa chỉ, mỗi sự kiện cách nhau 1 giây. Cả 12 sự kiện được giải mã và khớp rule 100120, với trường `replay` có trong dữ liệu cảnh báo. Rule 100121 kích hoạt hai lần, ở sự kiện phát lại thứ 5 và thứ 10. Lần kích hoạt đầu xảy ra ở sự kiện thứ 5 chứ không phải thứ 6, vì trong cửa sổ 300 giây còn một sự kiện thất bại thật của cùng tài khoản do một lần kiểm tra trước đó. Rule đếm cả sự kiện thật lẫn sự kiện phát lại, đúng với thiết kế. Do đó, khi chạy S5 không được gửi lưu lượng thật cho cùng tài khoản trong cửa sổ 300 giây. Ngoài ra, các cảnh báo xuất hiện theo cặp cách nhau khoảng 2 giây dù các dòng được ghi cách nhau 1 giây, cho thấy logcollector đọc tệp theo đợt.
 
-[CHỜ GĐ7: kết quả nhánh direct với địa chỉ phụ và kết quả 5 lần chạy phát lại.]
+Kịch bản S5 theo phương pháp phát lại được chạy 5 lần. Để các lần chạy độc lập và không phải chờ hết cửa sổ 300 giây của rule 100121, mỗi lần dùng một tài khoản riêng, từ `s5run1` tới `s5run5`, với 6 sự kiện thất bại từ 6 địa chỉ, cách nhau 1 giây. Trong cả 5 lần, rule 100121 kích hoạt đúng một lần, tại sự kiện thứ 6; năm sự kiện đầu chỉ khớp rule 100120. Cảnh báo 100121 xuất hiện sau sự kiện thứ 6 từ 0,62 đến 1,53 giây, trung bình 1,10 giây. Khoảng dao động này nằm trong một chu kỳ đọc tệp của logcollector, phù hợp với nhận xét ở mục 3.4.1. Tỷ lệ phát hiện của phương pháp phát lại là 5 trên 5 lần chạy.
+
+[CHỜ GĐ7: kết quả nhánh direct với địa chỉ phụ.]
 
 ### 3.3.6. Người dùng hợp lệ nhập sai mật khẩu
 
 Kịch bản S6 kiểm tra cảnh báo sai. Một người dùng hợp lệ nhập sai mật khẩu 2 đến 3 lần với khoảng cách như thao tác thủ công, rồi nhập đúng. Kết quả mong đợi là chỉ có cảnh báo mức thấp của rule 100100 hoặc 100110, không có cảnh báo 100101, 100111 hay 100105, và người dùng không bị chặn.
 
-[CHỜ GĐ7: kết quả 5 lần chạy và tỷ lệ cảnh báo sai.]
+Kịch bản S6 được chạy 5 lần trên mỗi nhánh với tài khoản hợp lệ. Mỗi lần gồm 3 lần nhập sai cách nhau 5 giây, rồi một lần nhập đúng. Các lần chạy cách nhau 70 giây, để trong mọi cửa sổ 60 giây không có quá 3 lần thất bại. Hai nhánh được chạy cách nhau hơn 300 giây, để rule 100121 không gộp địa chỉ của hai nhánh cho cùng một tài khoản, tình huống đã phân tích ở mục 3.4.3.
+
+Trong cả 10 lần chạy, lần đăng nhập đúng đều nhận 200 và không có yêu cầu nào bị chặn. Mỗi lần chạy sinh đúng 3 cảnh báo của rule cơ sở, 100100 trên nhánh direct hoặc 100110 trên nhánh cf, và 3 cảnh báo 100120 từ nhật ký ứng dụng, đều ở mức dưới 10. Không có cảnh báo 100101, 100111, 100105 hay 100121, và nhật ký Active Response không có dòng nào trong thời gian chạy. Tỷ lệ cảnh báo sai của S6 với ngưỡng 10 vì vậy là 0 trên 10 lần chạy.
+
+Kết quả này phụ thuộc vào khoảng cách giữa các lần thất bại. Một người dùng nhập sai liên tục nhiều lần trong một phút, hoặc nhiều người dùng chung một địa chỉ NAT, có thể làm số lần thất bại theo địa chỉ đạt ngưỡng; các trường hợp này không nằm trong phạm vi của S6.
 
 ## 3.4. Kết quả và đánh giá
 
@@ -878,14 +884,14 @@ Hai hiện tượng liên quan đến độ chính xác đã quan sát được 
 
 Hiện tượng thứ hai thuộc tương tác giữa E3 và rule theo IP. Khi bật giới hạn tốc độ, 6 yêu cầu bị từ chối với mã 429 không được rule 100101 và 100111 đếm, nên rule không đạt ngưỡng và không có cảnh báo brute force. Điều này không phải cảnh báo sai mà là bỏ sót có chủ đích theo thiết kế: proxy đã chặn đợt tấn công, nhưng SIEM không ghi nhận nó như một cuộc tấn công. Nếu muốn SIEM vẫn phát hiện, rule có thể đếm cả mã 429 trên `/login`; thay đổi này chưa được thực hiện.
 
-Ảnh hưởng của ngưỡng tới thời gian phát hiện và tỷ lệ cảnh báo sai được đánh giá bằng S1 với ba ngưỡng và S6. Về lý thuyết, với tốc độ gửi không đổi, thời gian tới cảnh báo tỷ lệ thuận với ngưỡng, còn khả năng cảnh báo sai giảm khi ngưỡng tăng.
+Ảnh hưởng của ngưỡng tới thời gian phát hiện và tỷ lệ cảnh báo sai được đánh giá bằng S1 với ba ngưỡng và S6. Về lý thuyết, với tốc độ gửi không đổi, thời gian tới cảnh báo tỷ lệ thuận với ngưỡng, còn khả năng cảnh báo sai giảm khi ngưỡng tăng. Với ngưỡng 10, S6 không sinh cảnh báo brute force trong 10 lần chạy, như trình bày ở mục 3.3.6.
 
 <div align="center"><em>Bảng 3.15. Ảnh hưởng của ngưỡng phát hiện trong kịch bản S1</em></div>
 
 | Ngưỡng trong 60 giây | Thời gian tới cảnh báo, giây | Số yêu cầu lọt qua | Cảnh báo trong S6 |
 |---|---|---|---|
 | 5 | [CHỜ GĐ7] | [CHỜ GĐ7] | [CHỜ GĐ7] |
-| 10 | [CHỜ GĐ7] | [CHỜ GĐ7] | [CHỜ GĐ7] |
+| 10 | [CHỜ GĐ7] | [CHỜ GĐ7] | 0 trên 10 lần chạy |
 | 20 | [CHỜ GĐ7] | [CHỜ GĐ7] | [CHỜ GĐ7] |
 
 ### 3.4.4. So sánh hai cơ chế chặn iptables và Cloudflare
@@ -931,7 +937,7 @@ Thứ sáu, môi trường thực nghiệm gồm một máy chủ chạy cả �
 
 Chương III đã trình bày việc triển khai hệ thống theo thiết kế và các kết quả kiểm tra. Ứng dụng đăng nhập và Nginx ghi đúng địa chỉ thật của máy khách trên cả hai nhánh, và máy khách không thể thay đổi địa chỉ này bằng trường tiêu đề. Bộ rule đạt 16 trên 16 tình huống kiểm thử và hoạt động đúng với lưu lượng thật, kể cả rule phát hiện đăng nhập thành công sau brute force. Vòng chặn qua Cloudflare hoạt động đầy đủ từ phát hiện tới chặn và tự gỡ chặn, với 2,15 giây từ cảnh báo tới khi bị chặn trong lần chạy đơn lẻ. Vòng chặn bằng iptables trên nhánh direct cũng hoạt động đầy đủ: luật chặn có hiệu lực trong vòng 0,37 giây sau cảnh báo, không có yêu cầu nào tới ứng dụng sau cảnh báo, và luật được gỡ sau thời hạn. Luật do `firewall-drop` thêm vào chặn được lưu lượng tới container mà không cần cấu hình bổ sung, và danh sách trắng ngăn phản ứng tự động với địa chỉ quản trị mà vẫn giữ cảnh báo. Các phần mở rộng giới hạn tốc độ tại proxy, gửi cảnh báo qua Telegram và ánh xạ MITRE ATT&CK đã được triển khai và kiểm tra chức năng.
 
-Phần còn chờ là kết quả 5 lần chạy cho từng kịch bản. Các hạn chế chính đã được xác định gồm sự phụ thuộc vào mã trạng thái, ngữ nghĩa của `different_srcip` và khả năng né ngưỡng cố định.
+Kịch bản người dùng hợp lệ S6 không sinh cảnh báo brute force trong 10 lần chạy trên hai nhánh, và phương pháp phát lại của S5 phát hiện tấn công phân tán theo tài khoản trong 5 trên 5 lần chạy. Phần còn chờ là kết quả 5 lần chạy của các kịch bản S1 đến S4 và phần nhánh direct của S5, vốn cần công cụ sinh tải. Các hạn chế chính đã được xác định gồm sự phụ thuộc vào mã trạng thái, ngữ nghĩa của `different_srcip` và khả năng né ngưỡng cố định.
 
 # KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN
 
@@ -949,7 +955,7 @@ Toàn bộ cấu hình được quản lý trong kho mã, không chứa thông t
 
 ## Hạn chế
 
-Hệ thống còn các hạn chế sau. Phương pháp phát hiện phụ thuộc vào việc ứng dụng trả mã 401 khi đăng nhập sai. Rule theo tài khoản không đếm được số địa chỉ phân biệt, nên có thể kích hoạt với chỉ hai địa chỉ. Ngưỡng cố định có thể bị né bằng tấn công tốc độ thấp và có thể gây chặn nhầm khi nhiều người dùng chung một địa chỉ NAT. Giới hạn tốc độ tại proxy làm SIEM không ghi nhận các đợt tấn công ngắn. Đánh giá định lượng qua nhiều lần chạy chưa được hoàn tất tại thời điểm viết bản nháp này.
+Hệ thống còn các hạn chế sau. Phương pháp phát hiện phụ thuộc vào việc ứng dụng trả mã 401 khi đăng nhập sai. Rule theo tài khoản không đếm được số địa chỉ phân biệt, nên có thể kích hoạt với chỉ hai địa chỉ. Ngưỡng cố định có thể bị né bằng tấn công tốc độ thấp và có thể gây chặn nhầm khi nhiều người dùng chung một địa chỉ NAT. Giới hạn tốc độ tại proxy làm SIEM không ghi nhận các đợt tấn công ngắn. Đánh giá định lượng qua nhiều lần chạy mới hoàn tất cho các kịch bản S5 theo phương pháp phát lại và S6, chưa hoàn tất cho các kịch bản S1 đến S4 tại thời điểm viết bản nháp này.
 
 ## Hướng phát triển
 

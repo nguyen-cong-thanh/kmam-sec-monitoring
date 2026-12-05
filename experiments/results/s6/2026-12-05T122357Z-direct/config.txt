@@ -1,0 +1,8 @@
+# Scenario S6: legitimate user, 3 wrong passwords 5 s apart, then the correct one.
+srcip=192.168.1.183
+scenario=S6
+branch=direct
+run=3
+commit=9e827f6
+threshold=10/60s
+timeout=600

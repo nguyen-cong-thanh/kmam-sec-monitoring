@@ -295,6 +295,8 @@ Còn mở: không có.
 - [x] Khi Kali ở cùng LAN với server (`192.168.1.0/24`), kiểm tra nhánh direct từ LAN của giai đoạn 1. Đã làm ngày 2026-12-05. [Ghi chú giai đoạn 1](notes/01-web-nginx.md#kiểm-tra-từ-lan-2026-12-05)
 - [x] Trong cùng LAN, kiểm tra Active Response bằng iptables ở giai đoạn 4 với `white_list` chứa IP quản trị. Đã làm ngày 2026-12-05. [Ghi chú giai đoạn 4](notes/04-ar-iptables.md)
 - [ ] Trong cùng LAN, chạy S1 và phần nhánh direct của S5. Phần S5 dùng IP phụ của Kali, do repo tấn công thiết lập.
-- [ ] Chờ công cụ sinh tải được triển khai trong phiên riêng ở repo tấn công, sau đó chạy S2, S3, S4, S6 qua nhánh cf và S1 với các ngưỡng 5, 10, 20.
+- [x] S6 trên cả hai nhánh và S5 theo phương pháp phát lại, mỗi kịch bản 5 lần chạy (2026-12-05); không cần công cụ sinh tải. [Ghi chú giai đoạn 7](notes/07-thuc-nghiem.md)
+- [ ] Chờ công cụ sinh tải được triển khai trong phiên riêng ở repo tấn công, sau đó chạy S2, S3, S4 qua nhánh cf và S1 với các ngưỡng 5, 10, 20.
 - [x] Bổ sung số liệu giai đoạn 4 vào báo cáo: mục 2.5.1, 2.5.3, 3.1.1 và phần iptables của mục 3.2.3 (2026-12-05).
-- [ ] Sau khi chạy các kịch bản, bổ sung số liệu báo cáo ở các mục 3.3 và 3.4.
+- [x] Bổ sung kết quả S5 phát lại và S6 vào mục 3.3.5, 3.3.6, 3.4.3 và 3.5 của báo cáo (2026-12-05).
+- [ ] Sau khi chạy S1–S4 và S5 nhánh direct, bổ sung các chỗ `[CHỜ GĐ7]` còn lại ở mục 3.3, 3.4 và Phụ lục D.
