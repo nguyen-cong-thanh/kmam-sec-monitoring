@@ -38,9 +38,16 @@ Mọi tệp của nhánh cf đã thay IP công cộng nhà bằng nhãn `HOME_PU
 - Các lần chạy kiểm thử đường ống (validate, bantest) nằm ngoài repo (scratchpad),
   không commit.
 
-## S5
+## S5 (đa IP thật, nhánh direct)
 
-Không chạy được bản "đa IP thật" như đề bài (thêm IP phụ bằng `sudo ip addr add`
-trên Kali) vì máy Kali không có quyền sudo khả dụng cho phiên này. Ứng dụng cũng
-không đọc X-Forwarded-For nên không thể giả IP ở tầng header. Bằng chứng cho luật
-100121 hiện có ở `experiments/results/s5-replay/` (phương pháp chèn log tổng hợp).
+Đã chạy bản "đa IP thật": thêm 6 IP phụ trên wlan0 của Kali
+(192.168.1.201–192.168.1.206, ping-check trống trước khi thêm), mỗi run gửi 6 lần
+đăng nhập sai cho CÙNG một tài khoản, mỗi request đi từ một IP phụ bằng
+`curl --interface`, cách nhau ~1 s. 5 run dùng 5 tài khoản khác nhau
+(s5dir1..s5dir5) nên độc lập. Kết quả: rule 100121 (same_user, different_srcip,
+6/300s) kích hoạt 5/5 run, cảnh báo mang srcip 192.168.1.206 (IP thứ 6). Không có
+Active Response gắn với 100121 nên không có chặn (active-responses.log rỗng, đúng
+kỳ vọng). Dirs: `experiments/results/s5-direct/*-direct-run{1..5}`.
+TẤT CẢ IP phụ đã được gỡ sau khi chạy; `ip -o -4 addr show dev wlan0` chỉ còn
+192.168.1.183/24. Ngoài ra vẫn còn bằng chứng bổ sung ở
+`experiments/results/s5-replay/` (phương pháp chèn log tổng hợp, do parent chạy).
