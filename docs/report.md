@@ -587,11 +587,11 @@ access-cf.log:     HOME_PUBLIC_IP - - [10/Nov/2026:02:04:44 +0000] "POST /login 
 auth.json:         {"time":"2026-11-10T02:04:44.984069337Z","level":"INFO","msg":"login_failed","user":"admin","srcip":"HOME_PUBLIC_IP"}
 ```
 
-![Kết quả 401 và 200 cùng dòng nhật ký trên nhánh direct](docs/notes/images/01-log-direct.png)
+![Kết quả 401 và 200 cùng dòng nhật ký trên nhánh direct](notes/images/01-log-direct.png)
 
 <div align="center"><em>Hình 3.1. Kiểm tra nhánh direct từ mạng nội bộ: phản hồi 401, 200 và dòng nhật ký tương ứng</em></div>
 
-![Kết quả 401 và 200 cùng dòng nhật ký trên nhánh cf](docs/notes/images/01-log-cf.png)
+![Kết quả 401 và 200 cùng dòng nhật ký trên nhánh cf](notes/images/01-log-cf.png)
 
 <div align="center"><em>Hình 3.2. Kiểm tra nhánh cf: phản hồi 401, 200 và dòng nhật ký ghi địa chỉ công khai của máy khách</em></div>
 
@@ -613,7 +613,7 @@ Sau khi khởi động, các mật khẩu được kiểm tra theo Bảng 3.5.
 
 Agent được cài từ kho apt của Wazuh và đăng ký với tên `dell-server`, mã 001. Manager đẩy `agent.conf` xuống agent, và nhật ký của agent ghi nhận ba tệp được theo dõi: `access-direct.log`, `access-cf.log` và `auth.json`.
 
-![Agent dell-server ở trạng thái active trên dashboard](docs/notes/images/02-agent-active.png)
+![Agent dell-server ở trạng thái active trên dashboard](notes/images/02-agent-active.png)
 
 <div align="center"><em>Hình 3.3. Agent của máy chủ ở trạng thái hoạt động trên Wazuh dashboard</em></div>
 
@@ -629,7 +629,7 @@ Luật của đề tài được kiểm thử bằng một bộ kiểm thử t�
 - 6 lần thất bại cùng tài khoản từ 6 địa chỉ sinh 100121 ở lần thứ 6, còn cùng tài khoản một địa chỉ hoặc 6 tài khoản khác nhau thì không sinh 100121
 - 5 lần từ địa chỉ A rồi 1 lần từ địa chỉ B cùng tài khoản sinh 100121, ghi lại giới hạn của `different_srcip`
 
-![Kết quả bộ kiểm thử luật qua wazuh-logtest](docs/notes/images/03-logtest.png)
+![Kết quả bộ kiểm thử luật qua wazuh-logtest](notes/images/03-logtest.png)
 
 <div align="center"><em>Hình 3.4. Kết quả 16 tình huống kiểm thử luật</em></div>
 
@@ -651,7 +651,7 @@ Sau bộ kiểm thử, các luật được kiểm tra với lưu lượng thậ
 
 Lần thất bại thứ 10 sinh luật tương quan thay cho luật cơ sở, nên luật cơ sở có 9 lần. Luật 100105 kích hoạt ngay sau lần đăng nhập đúng trên cả hai nhánh. Luật 100121 kích hoạt vì cùng tài khoản `admin` thất bại từ hai địa chỉ: địa chỉ Tailscale qua nhánh direct và địa chỉ công khai qua nhánh cf. Đây chính là trường hợp giới hạn của `different_srcip` đã nêu trong phần thiết kế luật, xuất hiện trong lưu lượng thật.
 
-![Cảnh báo của các luật đề tài trên dashboard](docs/notes/images/03-alerts-dashboard.png)
+![Cảnh báo của các luật đề tài trên dashboard](notes/images/03-alerts-dashboard.png)
 
 <div align="center"><em>Hình 3.5. Cảnh báo 100101, 100105, 100111 và 100121 trên Wazuh dashboard</em></div>
 
@@ -678,7 +678,7 @@ Vòng chặn đầy đủ được kiểm tra với lưu lượng thật. Từ m
 
 Từ phản hồi của yêu cầu sai thứ 10 tới phản hồi 403 đầu tiên mất 3,68 giây. Từ cảnh báo tới phản hồi 403 đầu tiên mất 2,15 giây. Trong khoảng từ yêu cầu sai thứ 10 tới khi bị chặn, có 4 yêu cầu `GET /login` vẫn tới được ứng dụng và nhận mã 405, trong đó phản hồi của 2 yêu cầu được máy khách ghi nhận sau thời điểm cảnh báo. Đồng hồ của hai máy được kiểm tra bằng `chronyc tracking`, mỗi máy lệch khoảng 2,1 ms so với máy chủ thời gian, nên sai lệch giữa hai đồng hồ ở mức mili giây, nhỏ hơn độ phân giải của các mốc được so sánh.
 
-![Trang chặn của Cloudflare phía máy khách](docs/notes/images/05-cf-block-page.png)
+![Trang chặn của Cloudflare phía máy khách](notes/images/05-cf-block-page.png)
 
 <div align="center"><em>Hình 3.6. Trang chặn của Cloudflare khi địa chỉ máy khách nằm trong danh sách kmam_banned</em></div>
 
@@ -707,13 +707,13 @@ Cảnh báo 100101 xuất hiện 0,15 giây sau phản hồi của yêu cầu sa
 
 Nhật ký Active Response của agent cũng được Wazuh theo dõi, nên việc thêm và gỡ luật sinh các cảnh báo có sẵn 651 lúc 11:59:55,720 và 652 lúc 12:09:55,879. Lệnh xóa chạy 601 giây sau lệnh thêm, với độ phân giải 1 giây của nhật ký. Yêu cầu cuối cùng còn bị chặn được gửi khoảng 12:09:44 và phản hồi đầu tiên sau khi gỡ chặn được nhận lúc 12:09:56,058, phù hợp với thời điểm của lệnh xóa. Hình 3.7 cho thấy cảnh báo 100101 của lần chạy này cùng hai cảnh báo 651 và 652. Cảnh báo 100101 còn lại thuộc một lần kiểm tra danh sách trắng và không đi kèm cảnh báo 651. Dashboard hiển thị thời gian theo giờ địa phương, lệch 7 giờ so với UTC.
 
-![Cảnh báo 100101, 651 và 652 trên Wazuh dashboard](docs/notes/images/04-alerts-dashboard.png)
+![Cảnh báo 100101, 651 và 652 trên Wazuh dashboard](notes/images/04-alerts-dashboard.png)
 
 <div align="center"><em>Hình 3.7. Cảnh báo brute force và cảnh báo thêm, gỡ luật chặn của firewall-drop trên Wazuh dashboard</em></div>
 
 Trạng thái iptables ở Hình 3.8 xác nhận phân tích về chuỗi `INPUT` và `FORWARD` trong phần thiết kế. Trong thời gian chặn, luật `-s 192.168.1.183/32 -j DROP` đứng đầu chuỗi `INPUT` và chuỗi `FORWARD`, trước bước nhảy vào `DOCKER-USER`, và sau khi gỡ chặn, hai chuỗi trở về trạng thái ban đầu. Lệnh lấy trạng thái iptables trong thời gian chặn chạy qua SSH trên Tailscale và thành công, nên đường quản trị không bị ảnh hưởng. Bộ đếm gói tin của từng chuỗi không được đo. Việc gói tin bị loại tại chuỗi `FORWARD` được suy ra từ đường đi của lưu lượng đã chuyển đổi địa chỉ và vị trí của luật.
 
-![Trạng thái iptables trong và sau thời gian chặn](docs/notes/images/04-iptables.png)
+![Trạng thái iptables trong và sau thời gian chặn](notes/images/04-iptables.png)
 
 <div align="center"><em>Hình 3.8. Trạng thái iptables trong và sau thời gian chặn cùng nhật ký phía máy khách</em></div>
 
@@ -748,7 +748,7 @@ Từ cảnh báo tới khi Telegram Bot API xác nhận đã nhận tin mất kh
 
 Việc ánh xạ cảnh báo sang MITRE ATT&CK được kiểm tra trên mô-đun tương ứng của dashboard, với bộ lọc chỉ lấy luật của đề tài. Các cảnh báo thuộc chiến thuật Credential Access với ba kỹ thuật Brute Force T1110, Password Guessing T1110.001 và Password Spraying T1110.003, đúng với khối `mitre` khai báo trong luật. Khi không lọc, dashboard chủ yếu hiển thị cảnh báo của các luật có sẵn trên máy chủ, như Valid Accounts hay Rootkit.
 
-![Mô-đun MITRE ATT&CK lọc theo luật của đề tài](docs/notes/images/06-mitre-dashboard.png)
+![Mô-đun MITRE ATT&CK lọc theo luật của đề tài](notes/images/06-mitre-dashboard.png)
 
 <div align="center"><em>Hình 3.9. Cảnh báo của đề tài trên mô-đun MITRE của Wazuh dashboard</em></div>
 
